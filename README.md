@@ -1,33 +1,50 @@
-# YourBarang Demo
+# YourBarang
 
-Prototipe lokal untuk presentasi tugas besar. HTML, Bootstrap **5.3.3**, CSS kustom, dan JavaScript vanilla. Semua aset runtime disimpan lokal; tidak memakai CDN, Tailwind, API, atau build step.
+Forum barang hilang dan temuan kampus berbasis Laravel, Blade, dan Bootstrap. Tampilan, ikon, dan data contoh diadaptasi dari [demo YourBarang](https://github.com/Arufullo/YourBarang/tree/583470fb829b70c1101518aecfccca98a650dcfa).
 
-## Membuka demo
+## Jalankan secara lokal
 
-```bash
-cd yourbarang-demo
-python3 -m http.server 8000 --bind 127.0.0.1
+Jalankan perintah dari folder yang berisi `artisan`. Gunakan MySQL dan PHP 8.5 dengan ekstensi `pdo_mysql`, `mbstring`, `fileinfo`, serta ekstensi yang diminta Composer. Pastikan PHP dan Composer tersedia di PATH. Aset CSS sudah tersedia di `public/assets`.
+
+Jika `vendor` belum ada, jalankan `composer install`. Jika `.env` belum ada, salin `.env.example` ke `.env` dan jalankan `php artisan key:generate`.
+
+Nyalakan MySQL. Buat database aplikasi dari klien MySQL dengan akun yang memiliki izin membuat database.
+
+```sql
+CREATE DATABASE IF NOT EXISTS yourbarang CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-Buka **http://127.0.0.1:8000/** di Chrome, Edge, atau Firefox terbaru. Biarkan terminal server terbuka selama demo. Jika port terpakai, gunakan port lain pada perintah dan URL. Jangan membuka lewat `file://`, karena JavaScript memakai ES modules.
+Atur `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` di `.env`. Gunakan akun MySQL yang punya izin membuat dan mengelola tabel pada database aplikasi.
 
-## Verifikasi
-
-```bash
-npm test
-npm run check
+```sh
+php artisan migrate
+php artisan serve
 ```
 
-Tes logika mencakup data awal, pencarian, filter, visibilitas status, urutan kandidat foto, format/ukuran berkas, aturan judul/deskripsi, tanggal/jam WIB, dan escaping HTML.
+Buka `http://localhost:8000`. Beranda dan Barang Ketemu dapat dibuka tanpa akun.
 
-Skrip Playwright CLI untuk verifikasi browser sudah disediakan; jalankan dari folder ini setelah server aktif:
+## Coba serah terima
 
-```bash
-npx --yes --package @playwright/cli playwright-cli -s=yourbarang-demo open http://127.0.0.1:8000/
-npx --yes --package @playwright/cli playwright-cli -s=yourbarang-demo run-code --filename=checks/browser-flows.js
-npx --yes --package @playwright/cli playwright-cli -s=yourbarang-demo close
+1. Daftarkan dua akun. Dengan akun penemu, buat laporan **Temuan**. Opsional, jalankan `php artisan yourbarang:demo penemu@example.test` untuk menambahkan 10 laporan **Hilang** dan 10 laporan **Temuan** ke akun penemu yang sudah terdaftar.
+2. Dengan akun pencari, buka laporan **Temuan**, kirim klaim, dan bila ada pilih laporan **Hilang** milik sendiri sebagai pasangan.
+3. Masuk sebagai penemu, lalu setujui klaim melalui **Dashboard**. Ajukan jadwal dan setujui usul tersebut dari akun pihak lain.
+4. Konfirmasikan serah terima dari masing-masing akun pada jadwal yang sama. Kedua laporan terkait muncul di **Barang Ketemu** setelah konfirmasi kedua. Dashboard menyimpan riwayat dan notifikasi.
+5. Untuk menguji arsip, buat akun admin melalui pendaftaran biasa, lalu jalankan `php artisan yourbarang:admin admin@example.test`. Masuk sebagai admin, buka **Dashboard → Kelola Barang Ketemu**, isi alasan pengarsipan, dan pilih **Arsipkan**.
+
+Pengarsipan otomatis nonaktif dengan `YOURBARANG_ARCHIVE_AFTER_DAYS=0`. Untuk menerapkan masa tayang, tetapkan durasi dalam hari di `.env` dan jalankan scheduler Laravel dengan `php artisan schedule:work`.
+
+## Data contoh
+
+Setelah migrasi, jalankan `php artisan db:seed` untuk menambahkan 20 laporan aktif ke akun Pelapor Demo. Menjalankan seeder lagi dengan akun yang sama tidak menggandakan laporan contoh.
+
+## Pengujian
+
+Siapkan database MySQL khusus pengujian dan berikan akun MySQL yang dipakai oleh pengujian izin mengelola tabel di sana. Pengujian membuat ulang tabel dalam database ini.
+
+```sql
+CREATE DATABASE IF NOT EXISTS yourbarang_testing CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-Jika browser Playwright belum tersedia, pasang Chromium terlebih dahulu: `npx playwright install chromium`. Skrip menguji breakpoint, overflow, pencarian/filter, Beranda → Detail, form → detail/reload, Tanpa foto, pagination, validasi unggah, simulasi foto, fokus dialog, serta alur klaim/pengambilan. Screenshot hasil akan ditulis ke `output/playwright/`. Data demo yang ada pada sesi pengujian dicadangkan dan dipulihkan.
-
-**Status verifikasi browser:** alur Playwright belum terverifikasi. Gambar di `references/` adalah acuan Stitch, bukan screenshot hasil pengujian implementasi.
+```sh
+php artisan test
+```

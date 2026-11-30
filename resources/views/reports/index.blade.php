@@ -1,0 +1,86 @@
+@extends('layout')
+
+@section('title', $found ? 'Barang Ketemu' : 'Barang Hilang dan Temuan')
+
+@section('content')
+    <h1>{{ $found ? 'Barang Ketemu' : 'Barang Hilang dan Temuan' }}</h1>
+    <form method="get" action="{{ route($found ? 'reports.found' : 'reports.index') }}">
+        <div class="list-tools mb-3">
+            <label class="visually-hidden" for="q">Cari nama barang</label>
+            <input class="form-control" type="search" id="q" name="q" placeholder="Cari nama barang atau lokasi" value="{{ $filters['q'] ?? '' }}" maxlength="100">
+            <button class="btn btn-outline-secondary">Cari</button>
+        </div>
+        <details class="filter-panel mb-4" @if (collect($filters)->except('q')->filter()->isNotEmpty()) open @endif>
+            <summary>Filter laporan</summary>
+            <div class="panel mt-2">
+                <div class="form-columns">
+                    <div>
+                        <label class="form-label" for="kind">Jenis</label>
+                        <select class="form-select" id="kind" name="kind">
+                            <option value="">Semua jenis</option>
+                            @foreach ([App\Models\Report::LOST, App\Models\Report::FOUND] as $kind)
+                                <option @selected(($filters['kind'] ?? '') === $kind)>{{ $kind }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @foreach (['category_id' => ['Kategori', $categories], 'area_id' => ['Area', $areas]] as $field => [$label, $options])
+                        <div>
+                            <label class="form-label" for="{{ $field }}">{{ $label }}</label>
+                            <select class="form-select" id="{{ $field }}" name="{{ $field }}">
+                                <option value="">Semua {{ strtolower($label) }}</option>
+                                @foreach ($options as $option)
+                                    <option value="{{ $option->id }}" @selected(($filters[$field] ?? null) == $option->id)>{{ $option->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endforeach
+                    @unless ($found)
+                        <div>
+                            <label class="form-label" for="status">Status</label>
+                            <select class="form-select" id="status" name="status">
+                                <option value="">Semua laporan terbuka</option>
+                                @foreach (App\Models\Report::OPEN as $status)
+                                    <option @selected(($filters['status'] ?? '') === $status)>{{ $status }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endunless
+                    @foreach (['from' => 'Dari tanggal', 'to' => 'Sampai tanggal'] as $field => $label)
+                        <div>
+                            <label class="form-label" for="{{ $field }}">{{ $label }}</label>
+                            <input class="form-control" type="date" id="{{ $field }}" name="{{ $field }}" value="{{ $filters[$field] ?? '' }}">
+                        </div>
+                    @endforeach
+                </div>
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <button class="btn btn-primary">Terapkan Filter</button>
+                    <a class="btn btn-outline-secondary" href="{{ route($found ? 'reports.found' : 'reports.index') }}">Reset Filter</a>
+                </div>
+            </div>
+        </details>
+    </form>
+    <p class="small text-muted">{{ $reports->total() }} laporan</p>
+    <div class="report-grid">
+        @forelse ($reports as $report)
+            <a class="report-card" href="{{ route('reports.show', $report) }}">
+                <x-report-photo :report="$report" />
+                <div class="card-body">
+                    <h2>{{ $report->title }}</h2>
+                    <span @class(['kind-label', 'lost' => $report->kind === App\Models\Report::LOST])>{{ $report->kind }}</span>
+                    @if ($found)
+                        <span class="status-label status-found">Sudah Ketemu</span>
+                        <p class="card-meta status-update">Diperbarui <x-wib-time :date="$report->status_updated_at" /></p>
+                    @else
+                        <p class="card-meta">{{ $report->occurred_on->translatedFormat('j M Y') }}{{ $report->occurred_at ? ' · '.substr($report->occurred_at, 0, 5).' WIB' : '' }}</p>
+                    @endif
+                    <p class="card-meta">{{ $report->area->name }}</p>
+                </div>
+            </a>
+        @empty
+            <div class="empty-state">
+                <p class="mb-0">{{ collect($filters)->filter()->isNotEmpty() ? 'Belum ada laporan yang cocok.' : ($found ? 'Belum ada barang yang selesai diserahkan.' : 'Belum ada laporan aktif.') }}</p>
+            </div>
+        @endforelse
+    </div>
+    <div class="mt-4">{{ $reports->links() }}</div>
+@endsection
