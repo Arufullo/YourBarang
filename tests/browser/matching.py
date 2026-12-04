@@ -3,6 +3,7 @@
 from contextlib import closing
 from pathlib import Path
 import sys
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -23,6 +24,24 @@ def screenshot(page, name):
             return box.top >= window.innerHeight || box.bottom <= 0 || (image.complete && image.naturalWidth > 0);
         })""")
         page.screenshot(path=SCREENSHOTS / f"{name}.png", animations="disabled")
+
+
+
+def check_detail_return(page, card, title, label, capture=None):
+    original_query = parse_qs(urlsplit(page.url).query)
+    card_id = card.get_attribute("id")
+    assert card_id, "Report card requires a return anchor"
+    card.click()
+    expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Deskripsi")).to_be_visible()
+    fits_viewport(page)
+    if capture:
+        screenshot(page, capture)
+    page.get_by_role("link", name=label, exact=True).click()
+    returned = urlsplit(page.url)
+    assert returned.fragment == card_id, f"Expected return anchor {card_id}, got {returned.fragment}"
+    assert parse_qs(returned.query) == original_query, "Return navigation should preserve query parameters"
+    expect(page.locator(f"#{card_id}")).to_be_in_viewport()
 
 
 def check_search(browser, width, height, touch=False, mobile=False, capture=False):
@@ -81,6 +100,11 @@ def check_search(browser, width, height, touch=False, mobile=False, capture=Fals
         expect(page.get_by_text("Pencarian foto aktif", exact=True)).to_be_visible()
         expect(page.locator(".report-card").first).to_contain_text("Botol biru temuan")
         expect(page.get_by_role("searchbox")).to_have_count(0)
+        check_detail_return(
+            page, page.locator(".report-card").first, "Botol biru temuan",
+            "Kembali ke hasil pencarian", f"detail-laporan-{width}" if capture else None,
+        )
+        expect(page.get_by_text("Pencarian foto aktif", exact=True)).to_be_visible()
         remove = page.get_by_role("link", name="Hapus filter Kantin")
         assert remove.bounding_box()["height"] >= 44, "The filter chip needs a full touch target"
         if capture:
@@ -94,7 +118,9 @@ def check_search(browser, width, height, touch=False, mobile=False, capture=Fals
         expect(page.get_by_role("searchbox")).to_have_value("Dompet")
         expect(page.locator(".report-card")).to_have_count(1)
         expect(page.locator(".report-card").first).to_contain_text("Dompet hitam temuan")
-        print(f"Search, filter controls, keyboard and photo recovery passed on {browser.browser_type.name} at {width}x{height}.")
+        check_detail_return(page, page.locator(".report-card").first, "Dompet hitam temuan", "Kembali ke hasil pencarian")
+        expect(page.get_by_role("searchbox")).to_have_value("Dompet")
+        print(f"Search, filter controls and detail return passed on {browser.browser_type.name} at {width}x{height}.")
 
 
 def check_suggestions(browser, width, capture=False):
@@ -122,6 +148,10 @@ def check_suggestions(browser, width, capture=False):
             "(nav) => [...nav.querySelectorAll('a')].map(link => link.getBoundingClientRect().top)"
         )
         assert max(shortcut_tops) - min(shortcut_tops) < 1, f"Dashboard shortcuts span multiple rows: {shortcut_tops}"
+        check_detail_return(
+            page, panel.locator(".match-item").first, "Botol biru temuan", "Kembali ke saran pasangan",
+        )
+        expect(order).to_have_attribute("aria-current", "true")
         navigation.get_by_role("link", name="Laporan", exact=True).click()
         expect(reports).to_be_focused()
         print(f"Suggestions, ordering and section navigation passed at {width}px.")
@@ -135,7 +165,9 @@ def check_no_javascript(browser):
         page.get_by_label("Pilih Foto").set_input_files(PHOTO)
         page.locator("#photo-search-form").get_by_role("button", name="Cari", exact=True).click()
         expect(page.locator(".report-card").first).to_contain_text("Botol biru temuan")
-        print("Photo search passed without JavaScript.")
+        check_detail_return(page, page.locator(".report-card").first, "Botol biru temuan", "Kembali ke hasil pencarian")
+        expect(page.get_by_text("Pencarian foto aktif", exact=True)).to_be_visible()
+        print("Photo search and detail return passed without JavaScript.")
 
 
 with sync_playwright() as playwright:

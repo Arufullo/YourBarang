@@ -5,6 +5,10 @@
 @section('content')
     @php
         $listingRoute = $found ? 'reports.found' : 'reports.index';
+        $detailContext = ['asal' => $found ? 'ketemu' : 'hasil', ...$filters];
+        if ($reports->currentPage() > 1) {
+            $detailContext['page'] = $reports->currentPage();
+        }
         $keywordOnly = array_intersect_key($filters, ['q' => true]);
         $filterChips = array_filter([
             'kind' => $filters['kind'] ?? null,
@@ -137,7 +141,7 @@
     <p class="report-result-count" role="status">{{ $photo ? $reports->total().' kandidat berdasarkan foto' : $reports->total().' laporan' }}</p>
     <div class="report-grid report-results-grid">
         @forelse ($reports as $report)
-            <a class="report-card" href="{{ route('reports.show', $report) }}">
+            <a class="report-card" id="laporan-{{ $report->id }}" href="{{ route('reports.show', ['report' => $report, ...$detailContext]) }}">
                 <x-report-photo :report="$report" :priority="$loop->index < 2" />
                 <div class="card-body">
                     <div class="report-card-labels">

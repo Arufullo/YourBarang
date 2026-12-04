@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -73,11 +74,14 @@ class ReportController extends Controller
         ]);
     }
 
-    public function show(Report $report): View
+    public function show(Request $request, Report $report): View
     {
         abort_unless($report->isVisible(), 404);
 
-        return view('reports.show', ['report' => $report->load('owner', 'category', 'area')]);
+        return view('reports.show', [
+            'report' => $report->load('owner', 'category', 'area'),
+            'backLink' => $this->detailBackLink($request, $report),
+        ]);
     }
 
     public function photo(Report $report): StreamedResponse
@@ -150,6 +154,44 @@ class ReportController extends Controller
                 ->latest('id')->paginate(10, pageName: 'klaim'),
             'notifications' => $user->notifications()->paginate(10, pageName: 'notifikasi'),
         ]);
+    }
+
+    private function detailBackLink(Request $request, Report $report): array
+    {
+        $source = $request->query('asal');
+        $pageRule = ['integer', 'min:1'];
+
+        if ($source === 'hasil' || $source === 'ketemu') {
+            $route = $source === 'hasil' ? 'reports.index' : 'reports.found';
+            $rules = [...self::filterRules(), 'page' => $pageRule];
+            $query = array_intersect_key(Validator::make($request->query(), $rules)->valid(), $rules);
+
+            return [
+                'url' => route($route, $query).'#laporan-'.$report->id,
+                'label' => $source === 'hasil' ? 'Kembali ke hasil pencarian' : 'Kembali ke Barang Ketemu',
+            ];
+        }
+
+        if ($source === 'saran' && $request->user()) {
+            $rules = [
+                'urutan_saran' => [Rule::in(['kemiripan'])],
+                'saran' => $pageRule,
+                'laporan_asal' => $pageRule,
+            ];
+            $query = array_intersect_key(Validator::make($request->query(), $rules)->valid(), $rules);
+            $ownReport = $query['laporan_asal'] ?? null;
+            unset($query['laporan_asal']);
+
+            return [
+                'url' => route('dashboard', $query).($ownReport ? '#pasangan-'.$ownReport.'-'.$report->id : '#saran'),
+                'label' => 'Kembali ke saran pasangan',
+            ];
+        }
+
+        return [
+            'url' => route($report->status === Report::COMPLETED ? 'reports.found' : 'reports.index'),
+            'label' => 'Kembali ke daftar',
+        ];
     }
 
     private function lookups(): array

@@ -136,8 +136,30 @@ class MatchingTest extends TestCase
             ]);
         }
         $this->get($url)->assertSee('19 kandidat berdasarkan foto')->assertDontSee('Kandidat uji 01');
-        $this->get(route('reports.index', [...$filters, 'page' => 2]))
-            ->assertSee('Kandidat uji 01')->assertDontSee('Kandidat uji 19');
+        $lastPageReport = Report::where('title', 'Kandidat uji 01')->sole();
+        $page = ['kind' => Report::FOUND, 'area_id' => 1, 'page' => 2];
+        $detail = route('reports.show', ['report' => $lastPageReport, 'asal' => 'hasil', ...$page]);
+        $this->get(route('reports.index', $page))
+            ->assertSee('Kandidat uji 01')->assertDontSee('Kandidat uji 19')->assertSee($detail);
+        $this->get($detail)->assertOk()
+            ->assertSee(route('reports.index', $page).'#laporan-'.$lastPageReport->id);
+    }
+
+    public function test_report_details_use_known_return_routes_and_ignore_invalid_query_values(): void
+    {
+        $report = $this->report(Report::FOUND, 'Dompet temuan', '2026-11-01', ['status' => Report::COMPLETED]);
+        $direct = ['report' => $report, 'asal' => 'https://example.test'];
+
+        $this->get(route('reports.show', $direct))->assertOk()->assertViewHas('backLink', [
+            'url' => route('reports.found'),
+            'label' => 'Kembali ke daftar',
+        ]);
+        $this->get(route('reports.show', [
+            'report' => $report, 'asal' => 'ketemu', 'q' => 'dompet', 'area_id' => [2], 'page' => -1,
+        ]))->assertOk()->assertViewHas('backLink', [
+            'url' => route('reports.found', ['q' => 'dompet']).'#laporan-'.$report->id,
+            'label' => 'Kembali ke Barang Ketemu',
+        ]);
     }
 
     private function report(string $kind, string $title, string $date, array $changes = []): Report

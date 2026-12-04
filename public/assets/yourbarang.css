@@ -703,3 +703,67 @@
         display: none;
     }
 }
+
+.report-results-grid .report-card[id],
+.match-item[id] {
+    scroll-margin-top: 16px;
+}
+
+.report-detail-heading .label-row {
+    margin-top: 12px;
+}
+
+.report-detail .detail-grid {
+    gap: clamp(14px, 2.5vw, 28px);
+}
+
+.report-detail .detail-photo {
+    border-radius: 12px;
+    background: var(--neutral);
+}
+
+.report-detail .detail-photo img {
+    object-fit: contain;
+}
+
+.report-detail .detail-grid-no-photo {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 48rem;
+}
+
+.detail-grid-no-photo .detail-photo {
+    min-height: 52px;
+    aspect-ratio: auto;
+    justify-content: flex-start;
+    padding: 12px 16px;
+}
+
+.report-detail-info {
+    min-width: 0;
+    border-radius: 12px;
+}
+
+.report-detail-info h2 {
+    margin: 0 0 8px;
+}
+
+.report-detail-info .detail-facts {
+    margin: 18px 0 0;
+    padding-block: 14px;
+    border-block: 1px solid var(--outline);
+}
+
+.report-detail-info .report-author {
+    margin: 14px 0 0;
+}
+
+.report-detail-info .subtle-note,
+.report-detail-actions {
+    margin-top: 16px;
+}
+
+@media (max-width: 575px) {
+    .report-detail-actions .btn {
+        width: 100%;
+    }
+}

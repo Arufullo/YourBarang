@@ -1,3 +1,12 @@
+@php
+    $detailContext = ['asal' => 'saran'];
+    if ($matchesBySimilarity) {
+        $detailContext['urutan_saran'] = 'kemiripan';
+    }
+    if ($matches->currentPage() > 1) {
+        $detailContext['saran'] = $matches->currentPage();
+    }
+@endphp
 <section class="panel match-panel" aria-labelledby="saran">
     <header class="match-panel-header">
         <div class="match-panel-title">
@@ -25,7 +34,8 @@
                     $when = $match['day_gap'] ? 'selisih '.$match['day_gap'].' hari' : 'tanggal sama';
                 @endphp
                 <li>
-                    <a class="match-item" href="{{ route('reports.show', $candidate) }}">
+                    <a class="match-item" id="pasangan-{{ $match['own']->id }}-{{ $candidate->id }}"
+                        href="{{ route('reports.show', ['report' => $candidate, ...$detailContext, 'laporan_asal' => $match['own']->id]) }}">
                         <x-report-photo :report="$candidate" :priority="$loop->first" />
                         <div class="match-item-body">
                             <div class="match-candidate">
