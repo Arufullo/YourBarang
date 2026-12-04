@@ -141,7 +141,7 @@ def check_suggestions(browser, width, capture=False):
         page = context.new_page()
         page.goto(f"{BASE}/masuk")
         page.get_by_label("Email").fill("seeker@example.test")
-        page.get_by_label("Kata sandi").fill("local-browser-pass")
+        page.get_by_label("Kata sandi", exact=True).fill("local-browser-pass")
         page.get_by_role("button", name="Masuk", exact=True).click()
         panel = page.get_by_role("region", name="Saran Pasangan")
         reports = page.get_by_role("heading", name="Laporan Saya")
