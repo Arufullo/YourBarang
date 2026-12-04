@@ -77,11 +77,10 @@ class GoogleAuthTest extends TestCase
             ->assertRedirect(route('dashboard'))->assertSessionHas('notice');
         $this->assertSame('1234567', $user->fresh()->google_sub);
         $this->assertTrue($user->fresh()->isAdmin());
-        $this->get(route('dashboard'))->assertSee('Akun Google sudah terhubung.');
-
         $this->post(route('logout'));
         $this->get($this->googleCallback($this->get(route('google.redirect'))))->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($user);
+        $this->get(route('dashboard'))->assertSee('Akun Google sudah terhubung.');
         $this->assertDatabaseCount('users', 1);
     }
 
