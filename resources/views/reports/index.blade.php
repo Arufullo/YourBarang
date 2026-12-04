@@ -76,14 +76,19 @@
                 <div class="report-search-field">
                     <label class="visually-hidden" for="q">Cari nama barang atau lokasi</label>
                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
-                    <input class="form-control" type="search" form="report-filters" id="q" name="q" placeholder="Nama barang atau lokasi" value="{{ $filters['q'] ?? '' }}" maxlength="100">
+                    <input class="form-control" type="search" form="report-filters" id="q" name="q" placeholder="Barang atau lokasi" value="{{ $filters['q'] ?? '' }}" maxlength="100" enterkeyhint="search">
                 </div>
-                <button class="btn btn-primary report-text-submit" type="submit" form="report-filters">Cari</button>
+                <button class="btn btn-primary report-text-submit" type="submit" form="report-filters" aria-label="Cari">
+                    <x-interface-icon class="search-submit-icon" name="search" />
+                    <span>Cari</span>
+                </button>
             @endif
             @unless ($found)
-                <button class="btn {{ $photo ? 'btn-primary' : 'btn-outline-secondary' }} photo-search-trigger" type="button" id="open-photo-search" aria-haspopup="dialog" aria-controls="photo-dialog" hidden>
-                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-                    {{ $photo ? 'Ganti Foto' : 'Cari lewat foto' }}
+                <button class="btn {{ $photo ? 'btn-primary' : 'btn-outline-secondary' }} photo-search-trigger" type="button" id="open-photo-search"
+                    aria-label="{{ $photo ? 'Ganti Foto' : 'Cari lewat foto' }}" aria-haspopup="dialog" aria-controls="photo-dialog" hidden>
+                    <x-interface-icon name="photo" />
+                    <span class="photo-trigger-label">{{ $photo ? 'Ganti Foto' : 'Cari lewat foto' }}</span>
+                    <span class="photo-trigger-compact" aria-hidden="true">{{ $photo ? 'Ganti' : 'Foto' }}</span>
                 </button>
             @endunless
         </div>

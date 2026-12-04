@@ -287,6 +287,59 @@ def check_admin(browser, width):
         print(f"Admin and moderation navigation passed at {width}px.")
 
 
+def check_lens_gesture(browser):
+    video_options = {}
+    if SCREENSHOTS:
+        video_options = {
+            "record_video_dir": str(SCREENSHOTS.parent / "yourbarang-motion-recordings"),
+            "record_video_size": {"width": 390, "height": 800},
+        }
+    with closing(browser.new_context(
+        viewport={"width": 390, "height": 800}, has_touch=True, is_mobile=True,
+        **video_options,
+    )) as context:
+        page = context.new_page()
+        video = page.video
+        page.goto(f"{BASE}/")
+        tabs = page.get_by_role("navigation", name="Navigasi bawah")
+        explore = tabs.get_by_role("link", name="Jelajah")
+        found = tabs.get_by_role("link", name="Ketemu")
+        origin = explore.bounding_box()
+        destination = found.bounding_box()
+        start = origin["x"] + origin["width"] / 2
+        end = destination["x"] + destination["width"] / 2
+        y = origin["y"] + origin["height"] / 2
+        session = context.new_cdp_session(page)
+
+        def touch(action, x=None):
+            points = [{"x": x, "y": y, "id": 1}] if x is not None else []
+            session.send("Input.dispatchTouchEvent", {"type": action, "touchPoints": points})
+
+        touch("touchStart", start)
+        touch("touchMove", start + (end - start) * .46)
+        expect(tabs).to_have_attribute("data-lens-dragging", "")
+        page.wait_for_function("""() => {
+            const preview = Number(document.querySelector('.mobile-tabs').style.getPropertyValue('--tab-preview'));
+            return preview > 0 && preview < 1;
+        }""")
+        expect(explore).to_have_attribute("aria-current", "page")
+        screenshot(page, "tab-sedang-digeser")
+        touch("touchCancel")
+        expect(tabs).not_to_have_attribute("data-lens-dragging", "")
+        expect(explore).to_have_attribute("aria-current", "page")
+
+        touch("touchStart", start)
+        touch("touchMove", end)
+        touch("touchEnd")
+        expect(page.get_by_role("heading", name="Barang Ketemu", exact=True)).to_be_visible()
+        expect(found).to_have_attribute("aria-current", "page")
+        screenshot(page, "tab-ketemu-setelah-digeser")
+
+    if video and SCREENSHOTS:
+        video.save_as(SCREENSHOTS / "geser-tab-bar.webm")
+    print("Chromium touch drag, cancellation, and navigation on release passed at 390px.")
+
+
 with sync_playwright() as playwright:
     with closing(playwright.chromium.launch()) as chromium, closing(playwright.webkit.launch()) as webkit:
         # The guest rate limiter shares a bucket across logins and photo uploads on loopback.
@@ -297,6 +350,7 @@ with sync_playwright() as playwright:
         check_admin(chromium, 360)
         check_admin(chromium, 1280)
         check_mobile_tabs(webkit, "no-preference")
+        check_lens_gesture(chromium)
         check_search(chromium, 320, 568, touch=True, mobile=True)
         check_search(chromium, 360, 800, touch=True, mobile=True)
         check_search(chromium, 768, 900)
