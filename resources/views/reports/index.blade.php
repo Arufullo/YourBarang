@@ -151,7 +151,7 @@
                     @if ($found)
                         <p class="card-meta status-update">Diperbarui <x-wib-time :date="$report->status_updated_at" /></p>
                     @else
-                        <p class="card-meta">{{ $report->occurred_on->translatedFormat('j M Y') }}{{ $report->occurred_at ? ' · '.substr($report->occurred_at, 0, 5).' WIB' : '' }}</p>
+                        <p class="card-meta">{{ $report->occurred_on->locale('id')->translatedFormat('j M Y') }}{{ $report->occurred_at ? ' · '.substr($report->occurred_at, 0, 5).' WIB' : '' }}</p>
                     @endif
                 </div>
             </a>
