@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{{ asset('assets/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/styles.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/yourbarang.css') }}">
+    @stack('scripts')
 </head>
 <body>
     <a class="skip-link" href="#main">Lewati ke konten</a>
@@ -30,10 +31,10 @@
         @if (session('notice'))
             <p class="alert alert-success" role="status">{{ session('notice') }}</p>
         @endif
-        @if ($errors->any())
+        @if ($errors->getBag('default')->any())
             <div class="alert alert-danger" role="alert">
                 <ul class="mb-0 ps-3">
-                    @foreach ($errors->all() as $error)
+                    @foreach ($errors->getBag('default')->all() as $error)
                         <li>{{ $error }}</li>
                     @endforeach
                 </ul>

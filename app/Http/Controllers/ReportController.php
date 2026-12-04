@@ -7,11 +7,14 @@ use App\Models\Category;
 use App\Models\Claim;
 use App\Models\Message;
 use App\Models\Report;
-use App\Services\ReportSuggestionService;
+use App\Services\PhotoSearch;
+use App\Services\ReportMatches;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -20,28 +23,35 @@ use Throwable;
 
 class ReportController extends Controller
 {
-    public function index(Request $request): View
+    public static function filterRules(): array
     {
-        $found = $request->routeIs('reports.found');
-        $filters = $request->validate([
+        return [
             'q' => ['nullable', 'string', 'max:100'],
             'kind' => ['nullable', Rule::in([Report::LOST, Report::FOUND])],
             'category_id' => ['nullable', 'integer'],
             'area_id' => ['nullable', 'integer'],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d'],
-            'status' => ['nullable', Rule::in(Report::OPEN)],
-        ]);
+            'status' => ['nullable', Rule::in(Report::PUBLIC)],
+        ];
+    }
 
-        $reports = Report::with('area')->whereIn('status', $found ? [Report::COMPLETED] : Report::OPEN);
+    public function index(Request $request, PhotoSearch $photoSearch): View
+    {
+        $found = $request->routeIs('reports.found');
+        $filters = $request->validate(self::filterRules());
+        $photo = $found ? null : $photoSearch->active($request);
 
-        foreach (['kind', 'category_id', 'area_id', ...($found ? [] : ['status'])] as $field) {
+        $statuses = $found ? [Report::COMPLETED] : (isset($filters['status']) ? [$filters['status']] : Report::OPEN);
+        $reports = Report::with('area')->whereIn('status', $statuses);
+
+        foreach (['kind', 'category_id', 'area_id'] as $field) {
             if (isset($filters[$field])) {
                 $reports->where($field, $filters[$field]);
             }
         }
 
-        if (isset($filters['q'])) {
+        if (! $photo && isset($filters['q'])) {
             $search = '%'.$filters['q'].'%';
             $reports->where(fn ($query) => $query->whereLike('title', $search)
                 ->orWhereLike('description', $search)
@@ -51,22 +61,28 @@ class ReportController extends Controller
             $reports->where('occurred_on', '>=', $filters['from']);
         }
         if (isset($filters['to'])) {
-            $reports->where('occurred_on', '<=', $filters['to']);
+            $reports->where('occurred_on', '<', Carbon::parse($filters['to'])->addDay()->toDateString());
         }
 
         return view('reports.index', [
             ...$this->lookups(),
-            'reports' => $reports->latest($found ? 'status_updated_at' : 'created_at')->latest('id')->paginate(18)->withQueryString(),
+            'reports' => $photo
+                ? $photoSearch->results($reports, $photo['vectors'])
+                : $reports->latest($found ? 'status_updated_at' : 'created_at')->latest('id')->paginate(18)->withQueryString(),
             'found' => $found,
             'filters' => $filters,
+            'photo' => $photo,
         ]);
     }
 
-    public function show(Report $report): View
+    public function show(Request $request, Report $report): View
     {
         abort_unless($report->isVisible(), 404);
 
-        return view('reports.show', ['report' => $report->load('owner', 'category', 'area')]);
+        return view('reports.show', [
+            'report' => $report->load('owner', 'category', 'area'),
+            'backLink' => $this->detailBackLink($request, $report),
+        ]);
     }
 
     public function photo(Report $report): StreamedResponse
@@ -122,16 +138,17 @@ class ReportController extends Controller
             throw $exception;
         }
 
-        app(ReportSuggestionService::class)->notifySameAreaMatches($report);
-
         return to_route('reports.show', $report)->with('notice', 'Laporan diterbitkan.');
     }
 
-    public function dashboard(Request $request, ReportSuggestionService $suggestionService): View
+    public function dashboard(Request $request, ReportMatches $matches): View
     {
         $user = $request->user();
+        $bySimilarity = $request->query('urutan_saran') === 'kemiripan';
 
         return view('dashboard', [
+            'matches' => $matches->forUser($user->id, $bySimilarity),
+            'matchesBySimilarity' => $bySimilarity,
             'reports' => $user->reports()->with('history.actor')->latest('id')->paginate(10, pageName: 'laporan'),
             'claims' => Claim::with('foundReport', 'latestHandover')
                 ->where(fn ($query) => $query->where('claimant_id', $user->id)->orWhereHas('foundReport', fn ($report) => $report->where('user_id', $user->id)))
@@ -140,10 +157,47 @@ class ReportController extends Controller
                 ->where(fn ($query) => $query->where('sender_id', $user->id)->orWhere('recipient_id', $user->id))
                 ->latest('id')->paginate(10, pageName: 'pesan'),
             'unreadMessagesCount' => Message::where('recipient_id', $user->id)->whereNull('read_at')->count(),
-            'suggestions' => $suggestionService->suggestionsForUser($user),
             'notifications' => $user->notifications()->paginate(10, pageName: 'notifikasi'),
             'unreadNotificationsCount' => $user->unreadNotifications()->count(),
         ]);
+    }
+
+    private function detailBackLink(Request $request, Report $report): array
+    {
+        $source = $request->query('asal');
+        $pageRule = ['integer', 'min:1'];
+
+        if ($source === 'hasil' || $source === 'ketemu') {
+            $route = $source === 'hasil' ? 'reports.index' : 'reports.found';
+            $rules = [...self::filterRules(), 'page' => $pageRule];
+            $query = array_intersect_key(Validator::make($request->query(), $rules)->valid(), $rules);
+
+            return [
+                'url' => route($route, $query).'#laporan-'.$report->id,
+                'label' => $source === 'hasil' ? 'Kembali ke hasil pencarian' : 'Kembali ke Barang Ketemu',
+            ];
+        }
+
+        if ($source === 'saran' && $request->user()) {
+            $rules = [
+                'urutan_saran' => [Rule::in(['kemiripan'])],
+                'saran' => $pageRule,
+                'laporan_asal' => $pageRule,
+            ];
+            $query = array_intersect_key(Validator::make($request->query(), $rules)->valid(), $rules);
+            $ownReport = $query['laporan_asal'] ?? null;
+            unset($query['laporan_asal']);
+
+            return [
+                'url' => route('dashboard', $query).($ownReport ? '#pasangan-'.$ownReport.'-'.$report->id : '#saran'),
+                'label' => 'Kembali ke saran pasangan',
+            ];
+        }
+
+        return [
+            'url' => route($report->status === Report::COMPLETED ? 'reports.found' : 'reports.index'),
+            'label' => 'Kembali ke daftar',
+        ];
     }
 
     private function lookups(): array

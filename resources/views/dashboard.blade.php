@@ -3,12 +3,12 @@
 @section('title', 'Aktivitas Saya')
 
 @section('content')
-    <div class="section-heading mb-4">
+    <header class="page-intro dashboard-intro">
         <div>
-            <h1 class="mb-1">Aktivitas Saya</h1>
-            <p class="text-muted mb-0">{{ auth()->user()->name }}</p>
+            <h1>Aktivitas Saya</h1>
+            <p>{{ auth()->user()->name }}</p>
         </div>
-        <div class="d-flex flex-wrap gap-2">
+        <div class="dashboard-account-actions">
             @can('archive-reports')
                 <a class="btn btn-outline-secondary" href="{{ route('admin.reports.index') }}">Kelola Barang Ketemu</a>
             @endcan
@@ -17,31 +17,23 @@
                 <button class="btn btn-outline-secondary">Keluar</button>
             </form>
         </div>
-    </div>
+    </header>
 
-    <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Bagian aktivitas">
-        <a class="btn btn-sm btn-outline-secondary" href="#laporan-saya">Laporan ({{ $reports->total() }})</a>
-        <a class="btn btn-sm btn-outline-secondary" href="#klaim">Klaim ({{ $claims->total() }})</a>
-        <a class="btn btn-sm btn-outline-secondary" href="#pesan">
-            Pesan ({{ $messages->total() }})
-            @if ($unreadMessagesCount > 0)
-                <span class="badge text-bg-danger ms-1">{{ $unreadMessagesCount }} baru</span>
-            @endif
-        </a>
-        <a class="btn btn-sm btn-outline-secondary" href="#saran">Saran ({{ $suggestions->count() }})</a>
-        <a class="btn btn-sm btn-outline-secondary" href="#notifikasi">
-            Notifikasi
-            @if ($unreadNotificationsCount > 0)
-                <span class="badge text-bg-danger ms-1">{{ $unreadNotificationsCount }} baru</span>
-            @endif
-        </a>
+    <nav class="dashboard-jumps" aria-label="Bagian Aktivitas Saya">
+        <a href="#saran">Saran</a>
+        <a href="#my-reports">Laporan</a>
+        <a href="#my-claims">Klaim</a>
+        <a href="#pesan">Pesan</a>
+        <a href="#notifications">Notifikasi</a>
     </nav>
 
-    <div class="row g-4">
-        <section class="col-lg-7" aria-labelledby="laporan-saya">
-            <div class="panel" id="laporan-saya">
+    @include('reports.matches')
+
+    <div class="row g-4 dashboard-remainder">
+        <section class="col-lg-7" aria-labelledby="my-reports">
+            <div class="panel">
                 <div class="section-heading">
-                    <h2>Laporan Saya</h2>
+                    <h2 id="my-reports" tabindex="-1">Laporan Saya</h2>
                     <span class="small text-muted">{{ $reports->total() }} laporan</span>
                 </div>
                 @forelse ($reports as $report)
@@ -76,9 +68,8 @@
                 @endforelse
                 {{ $reports->withQueryString()->links() }}
             </div>
-
-            <div class="panel mt-4" id="klaim">
-                <h2>Klaim dan Pengambilan</h2>
+            <div class="panel mt-4">
+                <h2 id="my-claims" tabindex="-1">Klaim dan Pengambilan</h2>
                 @forelse ($claims as $claim)
                     <div class="activity-item">
                         <div class="activity-text">
@@ -98,13 +89,13 @@
                 {{ $claims->withQueryString()->links() }}
             </div>
 
-            <div class="panel mt-4" id="pesan">
+            <div class="panel mt-4">
                 <div class="section-heading mb-3">
-                    <h2>Pesan</h2>
+                    <h2 id="pesan" tabindex="-1">Pesan</h2>
                     <span class="small text-muted">
                         {{ $messages->total() }} pesan
                         @if ($unreadMessagesCount > 0)
-                            · {{ $unreadMessagesCount }} belum dibaca
+                            · {{ $unreadMessagesCount }} baru
                         @endif
                     </span>
                 </div>
@@ -159,7 +150,7 @@
                                     @if ($message->claim_id)
                                         <input type="hidden" name="claim_id" value="{{ $message->claim_id }}">
                                     @endif
-                                    <textarea class="form-control form-control-sm" name="body" rows="2" required maxlength="1000" placeholder="Tulis balasan..."></textarea>
+                                    <textarea class="form-control form-control-sm" name="body" aria-label="Tulis balasan" rows="2" required maxlength="1000" placeholder="Tulis balasan..."></textarea>
                                     <button class="btn btn-sm btn-primary mt-2">Kirim Pesan</button>
                                 </form>
                             </details>
@@ -171,47 +162,10 @@
                 {{ $messages->withQueryString()->links() }}
             </div>
         </section>
-
-        <section class="col-lg-5" aria-labelledby="saran-heading">
-            <div class="panel mb-4" id="saran">
+        <section class="col-lg-5" aria-labelledby="notifications">
+            <div class="panel">
                 <div class="section-heading mb-3">
-                    <h2 id="saran-heading">Saran Pasangan Laporan</h2>
-                    <span class="small text-muted">{{ $suggestions->count() }} saran</span>
-                </div>
-                @forelse ($suggestions as $suggestion)
-                    @php
-                        $matched = $suggestion['matched_report'];
-                        $userReport = $suggestion['user_report'];
-                    @endphp
-                    <article class="border-bottom pb-3 mb-3">
-                        <h3 class="mb-1">
-                            <a href="{{ route('reports.show', $matched) }}">{{ $matched->title }}</a>
-                        </h3>
-                        <div class="label-row mb-1">
-                            <span @class(['kind-label', 'lost' => $matched->kind === App\Models\Report::LOST])>{{ $matched->kind }}</span>
-                            <span class="status-label">{{ $matched->status }}</span>
-                            <small class="text-muted">Untuk "{{ $userReport->title }}"</small>
-                        </div>
-                        <p class="small text-muted mb-2">{{ $suggestion['reason'] }}</p>
-                        <details class="dashboard-history">
-                            <summary class="small">Hubungi pelapor ({{ $matched->owner->name }})</summary>
-                            <form method="post" action="{{ route('messages.store') }}" class="mt-2">
-                                @csrf
-                                <input type="hidden" name="recipient_id" value="{{ $matched->user_id }}">
-                                <input type="hidden" name="report_id" value="{{ $matched->id }}">
-                                <textarea class="form-control form-control-sm" name="body" rows="2" required maxlength="1000" placeholder="Tanyakan detail barang..."></textarea>
-                                <button class="btn btn-sm btn-primary mt-2">Kirim Pesan</button>
-                            </form>
-                        </details>
-                    </article>
-                @empty
-                    <p class="text-muted mb-0">Belum ada saran pasangan laporan yang cocok.</p>
-                @endforelse
-            </div>
-
-            <div class="panel" id="notifikasi">
-                <div class="section-heading mb-3">
-                    <h2>Notifikasi</h2>
+                    <h2 id="notifications" tabindex="-1">Notifikasi</h2>
                     @if ($unreadNotificationsCount > 0)
                         <form method="post" action="{{ route('notifications.readAll') }}">
                             @csrf
@@ -222,9 +176,9 @@
                 @forelse ($notifications as $notification)
                     @php
                         $data = $notification->data;
-                        $targetUrl = $data['url']
+                        $targetUrl = $notification->type === App\Notifications\ReportMatchFound::class ? '#saran' : ($data['url']
                             ?? (isset($data['claim_id']) ? route('claims.show', $data['claim_id'])
-                            : (isset($data['report_id']) ? route('reports.show', $data['report_id']) : '#notifikasi'));
+                            : (isset($data['report_id']) ? route('reports.show', $data['report_id']) : '#notifications')));
                     @endphp
                     <article class="border-bottom mb-3 pb-3">
                         <div class="section-heading mb-1">

@@ -1,0 +1,200 @@
+"""Browser checks against the seeded YourBarang test database."""
+
+from contextlib import closing
+from pathlib import Path
+import sys
+from urllib.parse import parse_qs, urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+BASE = sys.argv[1].rstrip("/")
+PHOTO = Path("database/seeders/demo/item-02.jpg").resolve()
+SCREENSHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+
+
+def fits_viewport(page):
+    assert page.locator("html").evaluate("(root) => root.scrollWidth <= window.innerWidth"), "Horizontal overflow"
+
+
+def screenshot(page, name):
+    if SCREENSHOTS:
+        SCREENSHOTS.mkdir(parents=True, exist_ok=True)
+        page.wait_for_function("""() => [...document.querySelectorAll('.photo-frame img')].every(image => {
+            const box = image.getBoundingClientRect();
+            return box.top >= window.innerHeight || box.bottom <= 0 || (image.complete && image.naturalWidth > 0);
+        })""")
+        page.screenshot(path=SCREENSHOTS / f"{name}.png", animations="disabled")
+
+
+
+def check_detail_return(page, card, title, label, capture=None):
+    original_query = parse_qs(urlsplit(page.url).query)
+    card_id = card.get_attribute("id")
+    assert card_id, "Report card requires a return anchor"
+    card.click()
+    expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Deskripsi")).to_be_visible()
+    fits_viewport(page)
+    if capture:
+        screenshot(page, capture)
+    page.get_by_role("link", name=label, exact=True).click()
+    returned = urlsplit(page.url)
+    assert returned.fragment == card_id, f"Expected return anchor {card_id}, got {returned.fragment}"
+    assert parse_qs(returned.query) == original_query, "Return navigation should preserve query parameters"
+    expect(page.locator(f"#{card_id}")).to_be_in_viewport()
+
+
+def check_search(browser, width, height, touch=False, mobile=False, capture=False):
+    with closing(browser.new_context(
+        viewport={"width": width, "height": height}, has_touch=touch, is_mobile=mobile
+    )) as context:
+        page = context.new_page()
+        page.goto(f"{BASE}/?area_id=2")
+        trigger = page.get_by_role("button", name="Cari lewat foto")
+        expect(trigger).to_be_visible()
+        fits_viewport(page)
+        if capture:
+            screenshot(page, f"beranda-{width}")
+
+        filters = page.locator("#report-filters summary")
+        area = page.get_by_label("Area", exact=True)
+        expect(area).not_to_be_visible()
+        expect(filters).to_contain_text("1 aktif")
+        filters.click()
+        expect(area).to_have_value("2")
+        fits_viewport(page)
+        filters.click()
+
+        page.get_by_role("searchbox").fill("Dompet")
+        trigger.focus()
+        page.keyboard.press("Enter")
+        dialog = page.get_by_role("dialog", name="Cari lewat foto")
+        expect(dialog).to_be_visible()
+        upload = dialog.get_by_label("Pilih Foto")
+        expect(upload).to_be_focused()
+        fits_viewport(page)
+        if width < 575:
+            box = dialog.bounding_box()
+            assert box and abs(box["y"] + box["height"] - page.viewport_size["height"]) < 2, "Photo dialog should sit at the bottom on narrow screens"
+        page.keyboard.press("Escape")
+        expect(dialog).not_to_be_visible()
+        expect(trigger).to_be_focused()
+
+        trigger.click()
+        submit = dialog.get_by_role("button", name="Cari", exact=True)
+        expect(submit).to_be_disabled()
+        upload.set_input_files({"name": "salah.txt", "mimeType": "text/plain", "buffer": b"dummy"})
+        expect(dialog.get_by_role("alert")).to_contain_text("Maksimal 5 MB", ignore_case=True)
+        expect(upload).to_have_attribute("aria-invalid", "true")
+        expect(submit).to_be_disabled()
+
+        upload.set_input_files(PHOTO)
+        expect(dialog.get_by_alt_text("Pratinjau foto yang dipilih")).to_be_visible()
+        expect(dialog.get_by_text("item-02.jpg", exact=True)).to_be_visible()
+        expect(dialog.get_by_label("Ganti pilihan")).not_to_have_attribute("aria-invalid", "true")
+        expect(submit).to_be_enabled()
+        if capture or mobile:
+            dialog.get_by_text("Tambah hingga 2 foto (opsional)", exact=True).click()
+            detail = dialog.get_by_label("Foto ciri khas", exact=True)
+            detail.set_input_files(PHOTO)
+            expect(dialog.get_by_alt_text("Pratinjau foto ciri khas")).to_be_visible()
+            dialog.get_by_role("button", name="Hapus foto ciri khas").click()
+            expect(detail).to_be_focused()
+            expect(dialog.get_by_alt_text("Pratinjau foto ciri khas")).not_to_be_visible()
+            detail.set_input_files(PHOTO)
+            expect(dialog.get_by_alt_text("Pratinjau foto ciri khas")).to_be_visible()
+            fits_viewport(page)
+        if capture:
+            screenshot(page, f"pratinjau-foto-{width}")
+        submit.click()
+
+        expect(page.get_by_text("Pencarian foto aktif", exact=True)).to_be_visible()
+        expect(page.locator(".photo-search-selection")).to_contain_text("2 foto" if capture or mobile else "1 foto")
+        expect(page.locator(".report-card").first).to_contain_text("Botol biru temuan")
+        expect(page.get_by_role("searchbox")).to_have_count(0)
+        check_detail_return(
+            page, page.locator(".report-card").first, "Botol biru temuan",
+            "Kembali ke hasil pencarian", f"detail-laporan-{width}" if capture else None,
+        )
+        expect(page.get_by_text("Pencarian foto aktif", exact=True)).to_be_visible()
+        remove = page.get_by_role("link", name="Hapus filter Kantin")
+        assert remove.bounding_box()["height"] >= 44, "The filter chip needs a full touch target"
+        if capture:
+            screenshot(page, f"hasil-foto-{width}")
+        remove.click()
+        expect(remove).to_have_count(0)
+        expect(page.get_by_text("Pencarian foto aktif", exact=True)).to_be_visible()
+        fits_viewport(page)
+
+        page.get_by_role("button", name="Hapus Foto").click()
+        expect(page.get_by_role("searchbox")).to_have_value("Dompet")
+        expect(page.locator(".report-card")).to_have_count(1)
+        expect(page.locator(".report-card").first).to_contain_text("Dompet hitam temuan")
+        check_detail_return(page, page.locator(".report-card").first, "Dompet hitam temuan", "Kembali ke hasil pencarian")
+        expect(page.get_by_role("searchbox")).to_have_value("Dompet")
+        print(f"Search, filter controls and detail return passed on {browser.browser_type.name} at {width}x{height}.")
+
+
+def check_suggestions(browser, width, capture=False):
+    with closing(browser.new_context(viewport={"width": width, "height": 860}, has_touch=width < 600)) as context:
+        page = context.new_page()
+        page.goto(f"{BASE}/masuk")
+        page.get_by_label("Email").fill("seeker@example.test")
+        page.get_by_label("Kata sandi").fill("local-browser-pass")
+        page.get_by_role("button", name="Masuk", exact=True).click()
+        panel = page.get_by_role("region", name="Saran Pasangan")
+        reports = page.get_by_role("heading", name="Laporan Saya")
+        assert panel.bounding_box()["y"] < reports.bounding_box()["y"], "Suggestions should be reachable before the report list"
+        expect(panel.get_by_role("heading", name="Botol biru temuan", exact=True)).to_be_visible()
+        expect(panel.get_by_text("Area sama, selisih 1 hari", exact=False)).to_be_visible()
+        order = panel.get_by_role("link", name="Kemiripan")
+        order.click()
+        expect(order).to_have_attribute("aria-current", "true")
+        expect(panel.get_by_text("Kata yang sama", exact=False).first).to_be_visible()
+        expect(page.get_by_text("Saran pasangan laporan di area sama")).to_be_visible()
+        fits_viewport(page)
+        if capture:
+            screenshot(page, f"saran-pasangan-{width}")
+        navigation = page.get_by_role("navigation", name="Bagian Aktivitas Saya")
+        shortcut_tops = navigation.evaluate(
+            "(nav) => [...nav.querySelectorAll('a')].map(link => link.getBoundingClientRect().top)"
+        )
+        assert max(shortcut_tops) - min(shortcut_tops) < 1, f"Dashboard shortcuts span multiple rows: {shortcut_tops}"
+        check_detail_return(
+            page, panel.locator(".match-item").first, "Botol biru temuan", "Kembali ke saran pasangan",
+        )
+        expect(order).to_have_attribute("aria-current", "true")
+        navigation.get_by_role("link", name="Pesan", exact=True).click()
+        expect(page.get_by_role("heading", name="Pesan", exact=True)).to_be_focused()
+        navigation.get_by_role("link", name="Laporan", exact=True).click()
+        expect(reports).to_be_focused()
+        print(f"Suggestions, ordering and section navigation passed at {width}px.")
+
+
+def check_no_javascript(browser):
+    with closing(browser.new_context(java_script_enabled=False, viewport={"width": 360, "height": 800})) as context:
+        page = context.new_page()
+        page.goto(f"{BASE}/")
+        page.locator("#photo-search-fallback > summary").click()
+        page.get_by_label("Pilih Foto").set_input_files(PHOTO)
+        page.get_by_text("Tambah hingga 2 foto (opsional)", exact=True).click()
+        page.get_by_label("Foto sudut lain", exact=True).set_input_files(PHOTO)
+        page.locator("#photo-search-form").get_by_role("button", name="Cari", exact=True).click()
+        expect(page.locator(".photo-search-selection")).to_contain_text("2 foto")
+        expect(page.locator(".report-card").first).to_contain_text("Botol biru temuan")
+        check_detail_return(page, page.locator(".report-card").first, "Botol biru temuan", "Kembali ke hasil pencarian")
+        expect(page.get_by_text("Pencarian foto aktif", exact=True)).to_be_visible()
+        print("Photo search and detail return passed without JavaScript.")
+
+
+with sync_playwright() as playwright:
+    with closing(playwright.chromium.launch()) as chromium:
+        check_search(chromium, 320, 568, touch=True, mobile=True)
+        check_search(chromium, 360, 800, touch=True, mobile=True)
+        check_search(chromium, 768, 900)
+        check_search(chromium, 1280, 900, capture=True)
+        check_suggestions(chromium, 360, capture=True)
+        check_suggestions(chromium, 1280, capture=True)
+        check_no_javascript(chromium)
+    with closing(playwright.webkit.launch()) as webkit:
+        check_search(webkit, 390, 844, touch=True, mobile=True, capture=True)

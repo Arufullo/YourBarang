@@ -6,10 +6,13 @@ use App\Http\Controllers\ClaimController;
 use App\Http\Controllers\HandoverController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PhotoSearchController;
 use App\Http\Controllers\ReportController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [ReportController::class, 'index'])->name('reports.index');
+Route::post('/cari-foto', [PhotoSearchController::class, 'store'])->middleware('throttle:12,1')->block(25, 15)->name('photo-search.store');
+Route::delete('/cari-foto', [PhotoSearchController::class, 'destroy'])->block(25, 15)->name('photo-search.destroy');
 Route::get('/barang-ketemu', [ReportController::class, 'index'])->name('reports.found');
 Route::get('/laporan/{report}', [ReportController::class, 'show'])->whereNumber('report')->name('reports.show');
 Route::get('/laporan/{report}/foto', [ReportController::class, 'photo'])->whereNumber('report')->name('reports.photo');

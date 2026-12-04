@@ -33,7 +33,11 @@ class SuggestionMatchFound extends Notification
                 $this->userReport->title,
                 $this->daysDiff
             ),
-            'url' => route('reports.show', $this->matchedReport),
+            'url' => route('reports.show', [
+                'report' => $this->matchedReport,
+                'asal' => 'saran',
+                'laporan_asal' => $this->userReport->id,
+            ]),
         ];
     }
 }
