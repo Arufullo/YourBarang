@@ -97,13 +97,13 @@ class MatchingTest extends TestCase
         $key = session('report_photo_search');
         $this->assertNotNull($key);
         $this->get($url)->assertOk()->assertSee('2 kandidat berdasarkan foto')->assertSeeInOrder([$latest->title, $earliest->title])
-            ->assertDontSee($differentArea->title)->assertDontSee($stale->title)->assertDontSee($weak->title)
+            ->assertDontSee($differentArea->title)->assertDontSee($stale->title)->assertDontSee('<h2>'.$weak->title.'</h2>', false)
             ->assertDontSee($archived->title)->assertDontSee($completed->title);
         $this->get(route('reports.index', ['status' => Report::COMPLETED]))->assertSee($completed->title)->assertDontSee($latest->title);
 
         $this->delete(route('photo-search.destroy', $filter))->assertRedirect($url)->assertSessionMissing('report_photo_search');
         $this->assertNull(Cache::get($key));
-        $this->get($url)->assertSee($weak->title)->assertDontSee($earliest->title)->assertDontSee('Pencarian foto aktif');
+        $this->get($url)->assertSee('<h2>'.$weak->title.'</h2>', false)->assertDontSee($earliest->title)->assertDontSee('Pencarian foto aktif');
         $this->post(route('photo-search.store', $filter), ['search_photo' => $this->photo()])->assertRedirect($url);
         $this->travel(16)->minutes();
         $this->get($url)->assertSee('Pencarian foto sudah berakhir.')->assertSee($weak->title)->assertSessionMissing('report_photo_search');

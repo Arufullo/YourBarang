@@ -51,6 +51,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install verified model files
+        id: model_files
         run: |
           python -m pip install -r scripts/matching/requirements.txt
           python scripts/matching/setup_models.py
@@ -73,6 +74,7 @@ jobs:
           curl --silent --show-error --fail --retry 15 --retry-connrefused --retry-delay 1 "$APP_URL/up"
           python tests/browser/matching.py "$APP_URL" || { cat /tmp/yourbarang-browser.log; exit 1; }
       - name: Measure photo retrieval on COIL-20 views
+        if: ${{ !cancelled() && steps.model_files.outcome == 'success' }}
         run: |
           dataset="$RUNNER_TEMP/yourbarang-coil20"
           mkdir -p "$dataset"
