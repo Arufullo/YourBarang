@@ -175,7 +175,7 @@ def check_no_javascript(browser):
     with closing(browser.new_context(java_script_enabled=False, viewport={"width": 360, "height": 800})) as context:
         page = context.new_page()
         page.goto(f"{BASE}/")
-        page.locator("#photo-search-fallback summary").click()
+        page.locator("#photo-search-fallback > summary").click()
         page.get_by_label("Pilih Foto").set_input_files(PHOTO)
         page.get_by_text("Tambah hingga 2 foto (opsional)", exact=True).click()
         page.get_by_label("Foto sudut lain", exact=True).set_input_files(PHOTO)
