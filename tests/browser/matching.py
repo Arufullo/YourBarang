@@ -202,14 +202,14 @@ def check_mobile_tabs(browser, reduced_motion):
         reduced_motion=reduced_motion,
     )) as context:
         page = context.new_page()
-        page.add_init_script("""() => {
+        page.add_init_script("""(() => {
             const animate = Element.prototype.animate;
             window.tabLensMotionCount = 0;
             Element.prototype.animate = function (...args) {
                 if (this.classList.contains('mobile-tab-lens')) window.tabLensMotionCount += 1;
                 return animate.apply(this, args);
             };
-        }""")
+        })();""")
         page.goto(f"{BASE}/")
         tabs = page.get_by_role("navigation", name="Navigasi bawah")
         explore = tabs.get_by_role("link", name="Jelajah")
