@@ -7,7 +7,6 @@ use App\Models\Report;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class ArchiveController extends Controller
@@ -20,7 +19,7 @@ class ArchiveController extends Controller
                 'active_reports' => Report::where('status', Report::ACTIVE)->count(),
                 'completed_reports' => Report::where('status', Report::COMPLETED)->count(),
                 'claims' => Claim::count(),
-                'complaints' => Schema::hasTable('complaints') ? DB::table('complaints')->count() : 0,
+                'complaints' => DB::table('complaints')->count(),
             ],
         ]);
     }
@@ -31,10 +30,13 @@ class ArchiveController extends Controller
 
         DB::transaction(function () use ($request, $report, $data): void {
             $report = Report::lockForUpdate()->findOrFail($report->id);
-            abort_unless($report->status === Report::COMPLETED, 409, 'Hanya laporan selesai yang dapat diarsipkan di sini.');
+            abort_unless($request->user()->isAdmin() || $report->user_id === $request->user()->id, 403);
+            abort_unless(in_array($report->status, [Report::ACTIVE, Report::COMPLETED], true)
+                && ! $report->hasRunningClaims(), 409, 'Laporan dengan klaim berjalan atau status ini tidak dapat diarsipkan.');
             $report->changeStatus(Report::ARCHIVED, $request->user()->id, $data['reason']);
         }, 3);
 
-        return to_route('admin.reports.index')->with('notice', 'Laporan diarsipkan.');
+        return to_route($request->routeIs('admin.reports.archive') ? 'admin.reports.index' : 'dashboard')
+            ->with('notice', 'Laporan diarsipkan.');
     }
 }

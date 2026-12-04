@@ -9,8 +9,11 @@ use App\Models\Message;
 use App\Models\Report;
 use App\Services\PhotoSearch;
 use App\Services\ReportMatches;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -41,9 +44,8 @@ class ReportController extends Controller
         $found = $request->routeIs('reports.found');
         $filters = $request->validate(self::filterRules());
         $photo = $found ? null : $photoSearch->active($request);
-
         $statuses = $found ? [Report::COMPLETED] : (isset($filters['status']) ? [$filters['status']] : Report::OPEN);
-        $reports = Report::with('area')->whereIn('status', $statuses);
+        $reports = Report::with('area')->visible()->whereIn('status', $statuses);
 
         foreach (['kind', 'category_id', 'area_id'] as $field) {
             if (isset($filters[$field])) {
@@ -64,24 +66,61 @@ class ReportController extends Controller
             $reports->where('occurred_on', '<', Carbon::parse($filters['to'])->addDay()->toDateString());
         }
 
-        return view('reports.index', [
-            ...$this->lookups(),
-            'reports' => $photo
+        try {
+            $lookups = $this->lookups();
+            $reports = $photo
                 ? $photoSearch->results($reports, $photo['vectors'])
-                : $reports->latest($found ? 'status_updated_at' : 'created_at')->latest('id')->paginate(18)->withQueryString(),
+                : $reports->latest($found ? 'status_updated_at' : 'created_at')->latest('id')->paginate(18)->withQueryString();
+            $loadFailed = false;
+        } catch (QueryException $exception) {
+            report($exception);
+            $lookups = ['categories' => collect(), 'areas' => collect()];
+            $reports = new LengthAwarePaginator([], 0, 18);
+            $loadFailed = true;
+        }
+
+        return view('reports.index', [
+            ...$lookups,
+            'reports' => $reports,
             'found' => $found,
             'filters' => $filters,
             'photo' => $photo,
+            'loadFailed' => $loadFailed,
         ]);
     }
 
     public function show(Request $request, Report $report): View
     {
-        abort_unless($report->isVisible(), 404);
+        $owner = $request->user()?->id === $report->user_id;
+        abort_unless($report->isVisible() || $owner, 404);
+        $canReportFound = $report->canBeReportedFoundBy($request->user()?->id);
+        $discussion = $report->comments()->whereNull('hidden_at')->whereNull('parent_id');
+        $discussionPage = null;
+        if ($commentId = $request->integer('komentar')) {
+            $comment = $report->comments()->whereNull('hidden_at')->find($commentId);
+            $rootId = $comment?->parent_id ?? $comment?->id;
+            if ($rootId && (clone $discussion)->whereKey($rootId)->exists()) {
+                $discussionPage = 1 + intdiv((clone $discussion)->where('id', '<', $rootId)->count(), 15);
+            }
+        }
+        $comments = $discussion->with('author')->oldest('id')
+            ->paginate(15, pageName: 'diskusi', page: $discussionPage)->fragment('diskusi');
+        $replies = $report->comments()->whereNull('hidden_at')->whereIn('parent_id', $comments->pluck('id'))
+            ->with('author')->oldest('id')->get()->groupBy('parent_id');
+        $column = $report->kind === Report::LOST ? 'lost_report_id' : 'found_report_id';
+        $other = $report->kind === Report::LOST ? 'found_report_id' : 'lost_report_id';
 
         return view('reports.show', [
-            'report' => $report->load('owner', 'category', 'area'),
+            'report' => $report->load('owner', 'category', 'area', ...($owner ? ['history.actor'] : [])),
             'backLink' => $this->detailBackLink($request, $report),
+            'canReportFound' => $canReportFound,
+            'foundNoticeSent' => $canReportFound && $request->user() && $report->hasFoundNoticeFrom($request->user()->id),
+            'comments' => $comments,
+            'replies' => $replies,
+            'linkedReports' => Report::visible()->whereIn('id', DB::table('report_links')->where($column, $report->id)->select($other))->latest('id')->get(),
+            'ownReports' => $request->user()?->reports()->visible()->where('kind', '!=', $report->kind)->latest('id')->get() ?? collect(),
+            'canArchive' => ($owner || $request->user()?->isAdmin())
+                && in_array($report->status, [Report::ACTIVE, Report::COMPLETED], true) && ! $report->hasRunningClaims(),
         ]);
     }
 
@@ -95,38 +134,35 @@ class ReportController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('reports.create', $this->lookups());
+        $input = $request->validate(['laporan_hilang' => ['sometimes', 'required', 'integer', 'min:1']]);
+        $lostReport = isset($input['laporan_hilang']) ? Report::findOrFail($input['laporan_hilang']) : null;
+        abort_if($lostReport && ! $lostReport->canBeReportedFoundBy($request->user()->id), 404);
+
+        return view('reports.create', [...$this->lookups(), 'lostReport' => $lostReport]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $today = now('Asia/Jakarta');
-        $data = $request->validate([
-            'kind' => ['required', Rule::in([Report::LOST, Report::FOUND])],
-            'title' => ['required', 'string', 'min:5', 'max:60'],
-            'description' => ['required', 'string', 'min:10', 'max:300'],
-            'private_details' => ['nullable', 'string', 'max:300'],
-            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where('active', true)],
-            'area_id' => ['required', 'integer', Rule::exists('areas', 'id')->where('active', true)],
-            'occurred_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$today->toDateString()],
-            'occurred_at' => ['nullable', 'date_format:H:i'],
-            'photo' => ['nullable', 'image', 'mimetypes:image/jpeg,image/png,image/webp', 'max:5120'],
-        ]);
-
-        if ($data['occurred_on'] === $today->toDateString() && ($data['occurred_at'] ?? '') > $today->format('H:i')) {
-            throw ValidationException::withMessages(['occurred_at' => 'Waktu kejadian tidak boleh di masa depan (WIB).']);
+        $link = $request->validate(['laporan_hilang' => ['sometimes', 'required', 'integer', 'min:1']]);
+        $data = $this->reportData($request);
+        $lostReportId = $link['laporan_hilang'] ?? null;
+        if ($lostReportId !== null && $data['kind'] !== Report::FOUND) {
+            throw ValidationException::withMessages(['kind' => 'Jenis laporan untuk barang yang ditemukan harus Temuan.']);
         }
-
         $user = $request->user();
         $data['photo'] = $request->file('photo')?->store('reports', 'local');
         abort_if($data['photo'] === false, 500, 'Foto gagal disimpan.');
 
         try {
-            $report = DB::transaction(function () use ($user, $data): Report {
+            $report = DB::transaction(function () use ($user, $data, $lostReportId): Report {
+                $lostReport = $lostReportId !== null ? Report::lockForUpdate()->findOrFail($lostReportId) : null;
+                abort_if($lostReport && ! $lostReport->canBeReportedFoundBy($user->id), 409, 'Laporan Hilang ini sudah tidak dapat ditautkan.');
+
                 $report = $user->reports()->make($data);
                 $report->changeStatus(Report::ACTIVE, $user->id, 'Laporan diterbitkan.');
+                $lostReport?->linkTo($report);
 
                 return $report;
             });
@@ -138,32 +174,123 @@ class ReportController extends Controller
             throw $exception;
         }
 
-        return to_route('reports.show', $report)->with('notice', 'Laporan diterbitkan.');
+        return to_route('reports.show', $report)
+            ->with('notice', $lostReportId !== null ? 'Laporan Temuan diterbitkan dan ditautkan.' : 'Laporan diterbitkan.');
     }
 
-    public function dashboard(Request $request, ReportMatches $matches): View
+    public function edit(Request $request, Report $report): View
+    {
+        $this->authorizeEdit($request, $report);
+
+        return view('reports.create', [...$this->lookups($report), 'report' => $report]);
+    }
+
+    public function update(Request $request, Report $report): RedirectResponse
+    {
+        $this->authorizeEdit($request, $report);
+        $data = $this->reportData($request, $report);
+        $photo = $request->file('photo')?->store('reports', 'local');
+        abort_if($photo === false, 500, 'Foto gagal disimpan.');
+        unset($data['photo']);
+
+        try {
+            [$report, $oldPhoto] = DB::transaction(function () use ($request, $report, $data, $photo): array {
+                $current = Report::lockForUpdate()->findOrFail($report->id);
+                $this->authorizeEdit($request, $current);
+                $old = $current->photo;
+                $current->update($photo === null ? $data : [...$data, 'photo' => $photo]);
+
+                return [$current, $old];
+            }, 3);
+        } catch (Throwable $exception) {
+            if ($photo !== null) {
+                Storage::disk('local')->delete($photo);
+            }
+
+            throw $exception;
+        }
+
+        if ($photo !== null && str_starts_with($oldPhoto ?? '', 'reports/') && ! Report::where('photo', $oldPhoto)->exists()) {
+            Storage::disk('local')->delete($oldPhoto);
+        }
+
+        return to_route('reports.show', $report)->with('notice', 'Perubahan laporan disimpan.');
+    }
+
+    private function authorizeEdit(Request $request, Report $report): void
+    {
+        abort_unless($request->user()->id === $report->user_id, 403);
+        abort_unless($report->status === Report::ACTIVE, 409, 'Hanya laporan Aktif yang dapat diubah.');
+    }
+
+    private function reportData(Request $request, ?Report $report = null): array
+    {
+        $today = now('Asia/Jakarta');
+        $data = $request->validate([
+            'kind' => $report ? ['sometimes', Rule::in([$report->kind])] : ['required', Rule::in([Report::LOST, Report::FOUND])],
+            'title' => ['required', 'string', 'min:5', 'max:60'],
+            'description' => ['required', 'string', 'min:10', 'max:300'],
+            'private_details' => ['nullable', 'string', 'max:300'],
+            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where(fn ($query) => $query->where('active', true)->orWhere('id', $report?->category_id))],
+            'area_id' => ['required', 'integer', Rule::exists('areas', 'id')->where(fn ($query) => $query->where('active', true)->orWhere('id', $report?->area_id))],
+            'occurred_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$today->toDateString()],
+            'occurred_at' => ['nullable', 'date_format:H:i'],
+            'photo' => ['nullable', 'image', 'mimetypes:image/jpeg,image/png,image/webp', 'max:5120'],
+        ]);
+
+        if ($data['occurred_on'] === $today->toDateString() && ($data['occurred_at'] ?? '') > $today->format('H:i')) {
+            throw ValidationException::withMessages(['occurred_at' => 'Waktu kejadian tidak boleh di masa depan (WIB).']);
+        }
+
+        if ($report) {
+            unset($data['kind']);
+        }
+
+        return $data;
+    }
+
+    public function dashboard(Request $request, ReportMatches $matches): View|Response
     {
         $user = $request->user();
+        $threads = Message::query()
+            ->selectRaw('MAX(id) as latest_id, SUM(CASE WHEN recipient_id = ? AND read_at IS NULL THEN 1 ELSE 0 END) as unread_count', [$user->id])
+            ->where(fn ($query) => $query->where('sender_id', $user->id)->orWhere('recipient_id', $user->id))
+            ->groupBy('claim_id')
+            ->groupByRaw('CASE WHEN claim_id IS NULL THEN report_id END, CASE WHEN sender_id = ? THEN recipient_id ELSE sender_id END', [$user->id]);
+
+        $inbox = [
+            'messages' => Message::with(['sender', 'recipient', 'report', 'claim.foundReport'])
+                ->joinSub($threads, 'threads', 'threads.latest_id', '=', 'messages.id')
+                ->select('messages.*', 'threads.unread_count')
+                ->latest('messages.id')->paginate(10, pageName: 'pesan'),
+            'unreadMessagesCount' => Message::where('recipient_id', $user->id)->whereNull('read_at')->count(),
+            'notifications' => $user->notifications()->paginate(10, pageName: 'notifikasi'),
+            'unreadNotificationsCount' => $user->unreadNotifications()->count(),
+        ];
+        if ($request->header('X-Chat-Inbox') === '1') {
+            return response(view('messages.activity', $inbox)->render().view('messages.notifications', $inbox)->render())
+                ->header('Cache-Control', 'private, no-store');
+        }
+
         $bySimilarity = $request->query('urutan_saran') === 'kemiripan';
 
         return view('dashboard', [
             'matches' => $matches->forUser($user->id, $bySimilarity),
             'matchesBySimilarity' => $bySimilarity,
+            ...$inbox,
             'reports' => $user->reports()->with('history.actor')->latest('id')->paginate(10, pageName: 'laporan'),
             'claims' => Claim::with('foundReport', 'latestHandover')
                 ->where(fn ($query) => $query->where('claimant_id', $user->id)->orWhereHas('foundReport', fn ($report) => $report->where('user_id', $user->id)))
                 ->latest('id')->paginate(10, pageName: 'klaim'),
-            'messages' => Message::with(['sender', 'recipient', 'report', 'claim.foundReport'])
-                ->where(fn ($query) => $query->where('sender_id', $user->id)->orWhere('recipient_id', $user->id))
-                ->latest('id')->paginate(10, pageName: 'pesan'),
-            'unreadMessagesCount' => Message::where('recipient_id', $user->id)->whereNull('read_at')->count(),
-            'notifications' => $user->notifications()->paginate(10, pageName: 'notifikasi'),
-            'unreadNotificationsCount' => $user->unreadNotifications()->count(),
         ]);
     }
 
     private function detailBackLink(Request $request, Report $report): array
     {
+        if (! $report->isVisible()) {
+            return ['url' => route('dashboard').'#my-reports', 'label' => 'Kembali ke Laporan Saya'];
+        }
+
         $source = $request->query('asal');
         $pageRule = ['integer', 'min:1'];
 
@@ -200,11 +327,11 @@ class ReportController extends Controller
         ];
     }
 
-    private function lookups(): array
+    private function lookups(?Report $report = null): array
     {
         return [
-            'categories' => Category::where('active', true)->orderBy('name')->get(),
-            'areas' => Area::where('active', true)->orderBy('name')->get(),
+            'categories' => Category::where('active', true)->orWhere('id', $report?->category_id)->orderBy('name')->get(),
+            'areas' => Area::where('active', true)->orWhere('id', $report?->area_id)->orderBy('name')->get(),
         ];
     }
 }

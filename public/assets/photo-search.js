@@ -135,14 +135,7 @@ if (typeof photoDialog?.showModal === 'function') {
             return;
         }
 
-        const textQuery = document.getElementById('q');
-        if (textQuery) {
-            const action = new URL(form.action);
-            const keyword = textQuery.value.trim();
-            if (keyword) action.searchParams.set('q', keyword);
-            else action.searchParams.delete('q');
-            form.action = action.href;
-        }
+        carryFilters(form);
         setProgress(true);
     });
     window.addEventListener('pageshow', () => setProgress(false));
@@ -150,3 +143,16 @@ if (typeof photoDialog?.showModal === 'function') {
     setProgress(false);
     if (fallback.hasAttribute('data-reopen')) openDialog();
 }
+
+function carryFilters(form) {
+    const filters = document.getElementById('report-filters');
+    if (!filters) return;
+
+    const target = new URL(form.action);
+    const values = [...new FormData(filters)].filter(([, value]) => value.trim());
+    target.search = new URLSearchParams(values).toString();
+    form.action = target.href;
+}
+
+const clearPhoto = document.getElementById('clear-photo-search');
+clearPhoto?.addEventListener('submit', () => carryFilters(clearPhoto));

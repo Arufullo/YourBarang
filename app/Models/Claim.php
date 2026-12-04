@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Database\Factories\ClaimFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,11 +13,16 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 #[Fillable(['claimant_id', 'lost_report_id', 'evidence', 'attachment'])]
 class Claim extends Model
 {
+    /** @use HasFactory<ClaimFactory> */
+    use HasFactory;
+
     public const PENDING = 'Menunggu Pemeriksaan';
 
     public const APPROVED = 'Disetujui';
 
     public const REJECTED = 'Ditolak';
+
+    public const UNDER_REVIEW = 'Dalam Peninjauan';
 
     public function foundReport(): BelongsTo
     {

@@ -35,7 +35,9 @@ Pengarsipan otomatis nonaktif dengan `YOURBARANG_ARCHIVE_AFTER_DAYS=0`. Untuk me
 
 ## Data contoh
 
-Setelah migrasi, jalankan `php artisan db:seed` untuk menambahkan 20 laporan aktif ke akun Pelapor Demo. Menjalankan seeder lagi dengan akun yang sama tidak menggandakan laporan contoh.
+Setelah migrasi, jalankan `php artisan db:seed` pada lingkungan lokal untuk membuat akun `anggota1@yourbarang.test` hingga `anggota5@yourbarang.test` dan `admin.demo@yourbarang.test`. Kata sandi awal akun demo adalah `DemoBarang123!`. Tiap anggota memiliki satu laporan Hilang dan satu laporan Temuan dengan foto barang. Menjalankan seeder lagi mengisi foto demo yang belum ada tanpa menggandakan laporan atau menimpa foto yang sudah dipilih pengguna.
+
+Gunakan `php artisan db:seed --class=DemoReportSeeder` untuk contoh 20 laporan aktif atau `php artisan db:seed --class=ProcessedReportSeeder` untuk contoh klaim, jadwal, dan serah terima.
 
 ## Saran pasangan dan pencarian foto
 

@@ -103,5 +103,6 @@
                 @endif
             </section>
         @endif
+        @include('messages.conversation', ['claimId' => $claim->id, 'chatReport' => $claim->foundReport])
     </section>
 @endsection

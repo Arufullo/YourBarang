@@ -2,6 +2,10 @@
 
 @section('title', $found ? 'Barang Ketemu' : 'Barang Hilang dan Temuan')
 
+@pushOnce('scripts')
+    <script src="{{ asset('assets/report-form.js') }}" defer></script>
+@endPushOnce
+
 @section('content')
     @php
         $listingRoute = $found ? 'reports.found' : 'reports.index';
@@ -35,7 +39,7 @@
                         <p>{{ count($photo['vectors']) }} foto · Diurutkan berdasarkan kemiripan</p>
                     </div>
                 </div>
-                <form class="photo-clear-form" method="post" action="{{ route('photo-search.destroy', $filters) }}">
+                <form id="clear-photo-search" class="photo-clear-form" method="post" action="{{ route('photo-search.destroy', $filters) }}">
                     @csrf
                     @method('delete')
                     <button class="btn btn-outline-secondary" type="submit">Hapus Foto</button>
@@ -138,6 +142,10 @@
         </div>
     </section>
 
+    <p id="report-loading" class="small text-muted" role="status" hidden>Memuat laporan…</p>
+    @if ($loadFailed)
+        <p class="alert alert-danger" role="alert">Laporan gagal dimuat. <a href="{{ request()->fullUrl() }}">Coba lagi</a>.</p>
+    @else
     <p class="report-result-count" role="status">{{ $photo ? $reports->total().' kandidat berdasarkan foto' : $reports->total().' laporan' }}</p>
     <div class="report-grid report-results-grid">
         @forelse ($reports as $report)
@@ -178,5 +186,6 @@
     </div>
     @if ($reports->hasPages())
         <div class="mt-4">{{ $reports->links() }}</div>
+    @endif
     @endif
 @endsection

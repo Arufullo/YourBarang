@@ -62,7 +62,9 @@ Artisan::command('yourbarang:archive-expired', function (): void {
     foreach ($eligible()->select('id')->lazyById() as $candidate) {
         DB::transaction(function () use ($eligible, $candidate): void {
             $report = $eligible()->lockForUpdate()->find($candidate->id);
-            $report?->changeStatus(Report::ARCHIVED, null, 'Masa tayang Barang Ketemu berakhir.');
+            if ($report && ! $report->hasRunningClaims()) {
+                $report->changeStatus(Report::ARCHIVED, null, 'Masa tayang Barang Ketemu berakhir.');
+            }
         }, 3);
     }
 })->purpose('Arsipkan laporan selesai yang melewati masa tayang');
@@ -72,7 +74,7 @@ if (config('yourbarang.archive_after_days') > 0) {
 }
 
 Artisan::command('yourbarang:index-matches {--scheduled}', function (EmbeddingModels $models, ReportEmbeddings $embeddings, ReportMatches $matches): int {
-    foreach (Report::where('status', Report::ACTIVE)->where('kind', Report::FOUND)->lazyById() as $found) {
+    foreach (Report::visible()->where('status', Report::ACTIVE)->where('kind', Report::FOUND)->lazyById() as $found) {
         $matches->notifyNewPairs($found);
     }
 
@@ -87,7 +89,7 @@ Artisan::command('yourbarang:index-matches {--scheduled}', function (EmbeddingMo
     }
 
     $failed = 0;
-    foreach (Report::whereIn('status', Report::PUBLIC)->with('embedding')->lazyById() as $report) {
+    foreach (Report::visible()->with('embedding')->lazyById() as $report) {
         try {
             $embeddings->refresh($report);
         } catch (Throwable $exception) {

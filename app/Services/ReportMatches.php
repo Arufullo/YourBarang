@@ -13,7 +13,7 @@ class ReportMatches
     public function forUser(int $userId, bool $bySimilarity): LengthAwarePaginator
     {
         $candidates = collect();
-        $mine = Report::query()->where('user_id', $userId)->where('status', Report::ACTIVE)->with('area');
+        $mine = Report::visible()->where('user_id', $userId)->where('status', Report::ACTIVE)->with('area');
         if ($bySimilarity) {
             $mine->with('embedding');
         }
@@ -69,6 +69,7 @@ class ReportMatches
                 $lost = $pair->get($lostId);
                 $found = $pair->get($foundId);
                 if (! $lost || ! $found || $lost->status !== Report::ACTIVE || $found->status !== Report::ACTIVE
+                    || ! $lost->isVisible() || ! $found->isVisible()
                     || $lost->kind !== Report::LOST || $found->kind !== Report::FOUND
                     || $lost->user_id === $found->user_id
                     || $lost->category_id !== $found->category_id || $lost->area_id !== $found->area_id
@@ -100,7 +101,7 @@ class ReportMatches
         $from = $report->occurred_on->copy()->addDays($lost ? 0 : -7)->toDateString();
         $until = $report->occurred_on->copy()->addDays($lost ? 8 : 1)->toDateString();
 
-        return Report::query()
+        return Report::visible()
             ->where('status', Report::ACTIVE)
             ->where('user_id', '!=', $report->user_id)
             ->where('kind', $lost ? Report::FOUND : Report::LOST)

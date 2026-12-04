@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Claim;
 use App\Models\Message;
 use App\Models\Report;
 use App\Models\User;
@@ -86,7 +85,7 @@ class DashboardMessagesSuggestionsAndAdminStatsTest extends TestCase
             ->assertSeeInOrder([$foundSameArea->title, $foundOtherArea->title])
             ->assertDontSee($foundTooLate->title)
             ->assertSee('Area sama')
-            ->assertSee('Selisih 3 hari')
+            ->assertSee('selisih 3 hari')
             ->assertSee('Saran pasangan laporan di area sama');
 
         $this->assertSame(1, $loser->notifications()->where('type', SuggestionMatchFound::class)->count());
