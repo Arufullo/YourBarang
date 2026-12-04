@@ -24,17 +24,26 @@ class EmbeddingModels
 
     public function photo(string $path, bool $preview = false): array
     {
-        $result = $this->infer('photo', ['path' => $path, 'preview' => $preview]);
-        if ($preview && ! preg_match('~^[a-zA-Z0-9+/]+={0,2}$~D', $result['preview'] ?? '')) {
-            throw new RuntimeException('The photo model did not return a preview.');
+        return $this->validatedEmbedding($this->infer('photo', ['path' => $path, 'preview' => $preview]), $preview);
+    }
+
+    public function searchPhotos(array $paths): array
+    {
+        $results = $this->infer('photos', ['paths' => $paths]);
+        if (! array_is_list($results) || count($results) !== count($paths)) {
+            throw new RuntimeException('The photo model did not return all requested embeddings.');
         }
 
-        return $result;
+        return array_map(
+            fn (array $result, int $index) => $this->validatedEmbedding($result, $index === 0),
+            $results,
+            array_keys($results),
+        );
     }
 
     public function text(string $title, string $description): array
     {
-        return $this->infer('text', ['text' => $title."\n".$description])['vector'];
+        return $this->validatedEmbedding($this->infer('text', ['text' => $title."\n".$description]))['vector'];
     }
 
     public static function cosine(array $a, array $b): float
@@ -68,11 +77,18 @@ class EmbeddingModels
             throw new RuntimeException('The matching model failed to run.');
         }
 
-        $data = json_decode($result->output(), true, flags: JSON_THROW_ON_ERROR);
+        return json_decode($result->output(), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    private function validatedEmbedding(array $data, bool $preview = false): array
+    {
         $vector = $data['vector'] ?? null;
         if (! is_array($vector) || ! array_is_list($vector) || count($vector) !== 384
             || array_filter($vector, fn ($value) => ! is_numeric($value) || ! is_finite((float) $value))) {
             throw new RuntimeException('The matching model returned an invalid embedding.');
+        }
+        if ($preview && ! preg_match('~^[a-zA-Z0-9+/]+={0,2}$~D', $data['preview'] ?? '')) {
+            throw new RuntimeException('The photo model did not return a preview.');
         }
 
         return $data;

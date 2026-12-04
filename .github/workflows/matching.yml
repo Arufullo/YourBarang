@@ -37,6 +37,7 @@ jobs:
         with:
           php-version: '8.5'
           extensions: dom, mbstring, pdo_mysql, fileinfo
+          ini-values: upload_max_filesize=5M, post_max_size=20M
           tools: composer:v2
           coverage: none
       - name: Install locked dependencies
@@ -92,3 +93,6 @@ jobs:
           python tests/benchmarks/coil20.py "$dataset/coil-20.zip" "$dataset/inputs"
           python scripts/matching/evaluate_photos.py "$dataset/inputs/manifest.json"
           python scripts/matching/evaluate_photos.py "$dataset/inputs/additional.json"
+          python scripts/matching/evaluate_photos.py "$dataset/inputs/manifest.json" --compare-views
+          python scripts/matching/evaluate_photos.py "$dataset/inputs/additional.json" --compare-views
+          python scripts/matching/evaluate_photos.py "$dataset/inputs/holdout.json" --compare-views

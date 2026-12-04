@@ -84,12 +84,15 @@ class TextEncoder:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["photo", "text"])
+    parser.add_argument("mode", choices=["photo", "photos", "text"])
     parser.add_argument("directory", type=Path)
     args = parser.parse_args()
     payload = json.load(sys.stdin.buffer)
     if args.mode == "photo":
         result = PhotoEncoder(args.directory).encode(payload["path"], payload.get("preview", False))
+    elif args.mode == "photos":
+        encoder = PhotoEncoder(args.directory)
+        result = [encoder.encode(path, preview=index == 0) for index, path in enumerate(payload["paths"])]
     else:
         result = TextEncoder(args.directory).encode(payload["text"])
     json.dump(result, sys.stdout, allow_nan=False, separators=(",", ":"))

@@ -3,19 +3,26 @@ const photoDialog = document.getElementById('photo-dialog');
 if (typeof photoDialog?.showModal === 'function') {
     const fallback = document.getElementById('photo-search-fallback');
     const trigger = document.getElementById('open-photo-search');
-    const input = document.getElementById('search-photo');
     const form = document.getElementById('photo-search-form');
     const picker = document.getElementById('photo-picker');
     const label = document.getElementById('search-photo-label');
-    const preview = document.getElementById('search-photo-preview');
-    const fileName = document.getElementById('search-photo-name');
-    const error = document.getElementById('search-photo-error');
+    const serverError = document.getElementById('search-photo-error');
     const submit = document.getElementById('submit-photo-search');
     const cancel = document.getElementById('close-photo-search');
     const progress = document.getElementById('photo-search-progress');
-    const image = preview.querySelector('img');
+    const extras = form.querySelector('.photo-extras');
     const acceptedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-    let previewUrl;
+    const fields = [...form.querySelectorAll('[data-photo-field]')].map(field => ({
+        input: field.querySelector('input'),
+        preview: field.querySelector('figure'),
+        image: field.querySelector('img'),
+        fileName: field.querySelector('figcaption'),
+        error: field.querySelector('.field-error'),
+        remove: field.querySelector('button'),
+        url: null,
+        pending: false,
+    }));
+    const [primary] = fields;
 
     photoDialog.append(form);
     fallback.hidden = true;
@@ -24,32 +31,38 @@ if (typeof photoDialog?.showModal === 'function') {
 
     function openDialog() {
         photoDialog.showModal();
-        input.focus();
+        primary.input.focus();
     }
 
-    function clearPreview() {
-        if (previewUrl) {
-            URL.revokeObjectURL(previewUrl);
-            previewUrl = undefined;
+    function clearPreview(field) {
+        if (field.url) URL.revokeObjectURL(field.url);
+        field.url = null;
+        field.pending = false;
+        field.image.removeAttribute('src');
+        field.preview.hidden = true;
+        field.fileName.textContent = '';
+        field.input.removeAttribute('aria-invalid');
+        field.error.hidden = true;
+        field.error.textContent = '';
+        if (field === primary) {
+            picker.classList.remove('has-photo');
+            label.textContent = 'Pilih Foto';
         }
-        image.removeAttribute('src');
-        preview.hidden = true;
-        picker.classList.remove('has-photo');
-        label.textContent = 'Pilih Foto';
-        fileName.textContent = '';
     }
 
     function setProgress(busy) {
-        submit.disabled = busy || preview.hidden;
+        submit.disabled = busy || primary.preview.hidden || fields.some(field => field.pending);
         cancel.disabled = busy;
         submit.textContent = busy ? 'Mencari…' : 'Cari';
         progress.textContent = busy ? 'Foto sedang diproses.' : '';
     }
 
-    function rejectFile(message) {
-        input.value = '';
-        input.setAttribute('aria-invalid', 'true');
-        error.textContent = message;
+    function rejectFile(field, message) {
+        clearPreview(field);
+        field.input.value = '';
+        field.input.setAttribute('aria-invalid', 'true');
+        field.error.hidden = false;
+        field.error.textContent = message;
         setProgress(false);
     }
 
@@ -60,51 +73,61 @@ if (typeof photoDialog?.showModal === 'function') {
     });
     photoDialog.addEventListener('close', () => {
         form.reset();
-        clearPreview();
-        input.removeAttribute('aria-invalid');
-        error.textContent = '';
+        fields.forEach(clearPreview);
+        extras.open = false;
+        serverError.hidden = true;
         setProgress(false);
         trigger.focus();
     });
 
-    input.addEventListener('change', async () => {
-        clearPreview();
-        error.textContent = '';
-        input.removeAttribute('aria-invalid');
-        setProgress(false);
+    for (const field of fields) {
+        field.remove?.addEventListener('click', () => {
+            field.input.value = '';
+            clearPreview(field);
+            setProgress(false);
+            field.input.focus();
+        });
 
-        const file = input.files[0];
-        if (!file) return;
+        field.input.addEventListener('change', async () => {
+            clearPreview(field);
+            serverError.hidden = true;
+            setProgress(false);
 
-        const typeKnown = file.type && file.type !== 'application/octet-stream';
-        const accepted = typeKnown ? acceptedTypes.includes(file.type) : /\.(jpe?g|png|webp)$/i.test(file.name);
-        if (!accepted || !file.size || file.size > 5 * 1024 * 1024) {
-            rejectFile('Pilih JPG, PNG, atau WebP maksimal 5 MB.');
-            return;
-        }
+            const file = field.input.files[0];
+            if (!file) return;
 
-        const url = URL.createObjectURL(file);
-        previewUrl = url;
-        image.src = url;
-
-        try {
-            await image.decode();
-        } catch {
-            if (url === previewUrl) {
-                clearPreview();
-                rejectFile('Foto tidak dapat dibuka. Coba pilih foto lain.');
+            const typeKnown = file.type && file.type !== 'application/octet-stream';
+            const accepted = typeKnown ? acceptedTypes.includes(file.type) : /\.(jpe?g|png|webp)$/i.test(file.name);
+            if (!accepted || !file.size || file.size > 5 * 1024 * 1024) {
+                rejectFile(field, 'Pilih JPG, PNG, atau WebP maksimal 5 MB.');
+                return;
             }
-            return;
-        }
 
-        if (url !== previewUrl) return;
+            const url = URL.createObjectURL(file);
+            field.url = url;
+            field.pending = true;
+            setProgress(false);
+            field.image.src = url;
 
-        fileName.textContent = file.name;
-        preview.hidden = false;
-        picker.classList.add('has-photo');
-        label.textContent = 'Ganti pilihan';
-        setProgress(false);
-    });
+            try {
+                await field.image.decode();
+            } catch {
+                if (url === field.url) rejectFile(field, 'Foto tidak dapat dibuka. Coba pilih foto lain.');
+                return;
+            }
+
+            if (url !== field.url) return;
+
+            field.fileName.textContent = file.name;
+            field.preview.hidden = false;
+            field.pending = false;
+            if (field === primary) {
+                picker.classList.add('has-photo');
+                label.textContent = 'Ganti pilihan';
+            }
+            setProgress(false);
+        });
+    }
 
     form.addEventListener('submit', event => {
         if (submit.disabled) {

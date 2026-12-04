@@ -14,10 +14,14 @@ class PhotoSearch
 {
     private const SESSION_KEY = 'report_photo_search';
 
-    public function start(Request $request, array $photo): void
+    public function start(Request $request, array $vectors, string $preview): void
     {
         $key = 'yourbarang:photo-search:'.Str::uuid();
-        if (! Cache::put($key, [...$photo, 'model' => EmbeddingModels::PHOTO_VERSION], now()->addMinutes(15))) {
+        if (! Cache::put($key, [
+            'vectors' => $vectors,
+            'preview' => $preview,
+            'model' => EmbeddingModels::PHOTO_VERSION,
+        ], now()->addMinutes(15))) {
             throw new RuntimeException('The photo search could not be cached.');
         }
 
@@ -40,6 +44,8 @@ class PhotoSearch
             return null;
         }
 
+        $photo['vectors'] ??= [$photo['vector']];
+
         return $photo;
     }
 
@@ -51,10 +57,12 @@ class PhotoSearch
         }
     }
 
-    public function results(Builder $query, array $vector): LengthAwarePaginator
+    public function results(Builder $query, array $vectors): LengthAwarePaginator
     {
         $page = LengthAwarePaginator::resolveCurrentPage();
         $perPage = 18;
+        $multiple = count($vectors) > 1;
+        $threshold = config($multiple ? 'yourbarang.multi_photo_threshold' : 'yourbarang.photo_threshold');
         $ranked = [];
         $candidates = (clone $query)->without('area')->with('embedding')
             ->whereNotNull('photo')->whereHas('embedding', static fn (Builder $embedding) => $embedding
@@ -62,8 +70,11 @@ class PhotoSearch
                 ->whereColumn('photo_source', 'reports.photo'));
 
         foreach ($candidates->lazyById() as $report) {
-            $score = EmbeddingModels::cosine($vector, $report->embedding->photo_vector ?? []);
-            if ($score > config('yourbarang.photo_threshold')) {
+            $indexedVector = $report->embedding->photo_vector ?? [];
+            $scores = array_map(static fn (array $vector) => EmbeddingModels::cosine($vector, $indexedVector), $vectors);
+            // A strong angle can lead, while corroboration from the other angles improves the rank.
+            $score = $multiple ? 0.65 * max($scores) + 0.35 * (array_sum($scores) / count($scores)) : $scores[0];
+            if ($score > $threshold) {
                 $ranked[$report->id] = [$score, $report->created_at->getTimestamp(), $report->id];
             }
         }

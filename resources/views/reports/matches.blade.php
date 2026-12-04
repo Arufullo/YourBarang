@@ -45,8 +45,11 @@
                             <div class="match-context">
                                 <p>Untuk <strong>{{ $match['own']->title }}</strong></p>
                                 <p>{{ $reason }}, {{ $when }} · {{ $candidate->area->name }}</p>
-                                @if ($match['similarity'])
-                                    <p>{{ $match['similarity']['photo_compared'] ? 'Dibandingkan lewat foto dan teks' : 'Dibandingkan lewat teks' }}</p>
+                                @if ($match['similarity']['photo_similar'] ?? false)
+                                    <p class="match-evidence"><strong>Foto tampak mirip</strong></p>
+                                @endif
+                                @if ($match['similarity']['shared_words'] ?? [])
+                                    <p class="match-evidence">Kata yang sama <strong>{{ implode(', ', $match['similarity']['shared_words']) }}</strong></p>
                                 @endif
                             </div>
                         </div>

@@ -43,8 +43,9 @@ class MatchingModelTest extends TestCase
         $url = route('reports.index', $filters);
         $this->post(route('photo-search.store', $filters), [
             'search_photo' => UploadedFile::fake()->createWithContent('search.jpg', $bytes),
+            'extra_photos' => ['detail' => UploadedFile::fake()->createWithContent('detail.jpg', $bytes)],
         ])->assertRedirect($url)->assertSessionHasNoErrors();
-        $this->get($url)->assertOk()->assertSee('1 kandidat berdasarkan foto')->assertSee($report->title);
+        $this->get($url)->assertOk()->assertSee('2 foto')->assertSee('1 kandidat berdasarkan foto')->assertSee($report->title);
     }
 
     public function test_hybrid_sort_promotes_the_same_item_over_a_similar_item(): void
@@ -88,7 +89,7 @@ class MatchingModelTest extends TestCase
             ->assertSeeInOrder([$similar->title, $match->title]);
         $this->get(route('dashboard', ['urutan_saran' => 'kemiripan']))
             ->assertSeeInOrder([$match->title, $similar->title])
-            ->assertSee('Dibandingkan lewat foto dan teks');
+            ->assertSee('Foto tampak mirip')->assertSee('Kata yang sama');
     }
 
     private function requireInstalledModels(): EmbeddingModels

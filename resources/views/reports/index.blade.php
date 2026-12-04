@@ -32,7 +32,7 @@
                     <img src="data:image/jpeg;base64,{{ $photo['preview'] }}" width="52" height="52" alt="Foto pencarian">
                     <div>
                         <strong>Pencarian foto aktif</strong>
-                        <p>Hasil diurutkan berdasarkan kemiripan.</p>
+                        <p>{{ count($photo['vectors']) }} foto · Diurutkan berdasarkan kemiripan</p>
                     </div>
                 </div>
                 <form class="photo-clear-form" method="post" action="{{ route('photo-search.destroy', $filters) }}">

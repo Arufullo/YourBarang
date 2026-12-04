@@ -93,11 +93,23 @@ def check_search(browser, width, height, touch=False, mobile=False, capture=Fals
         expect(dialog.get_by_text("item-02.jpg", exact=True)).to_be_visible()
         expect(dialog.get_by_label("Ganti pilihan")).not_to_have_attribute("aria-invalid", "true")
         expect(submit).to_be_enabled()
+        if capture or mobile:
+            dialog.get_by_text("Tambah hingga 2 foto (opsional)", exact=True).click()
+            detail = dialog.get_by_label("Foto ciri khas", exact=True)
+            detail.set_input_files(PHOTO)
+            expect(dialog.get_by_alt_text("Pratinjau foto ciri khas")).to_be_visible()
+            dialog.get_by_role("button", name="Hapus foto ciri khas").click()
+            expect(detail).to_be_focused()
+            expect(dialog.get_by_alt_text("Pratinjau foto ciri khas")).not_to_be_visible()
+            detail.set_input_files(PHOTO)
+            expect(dialog.get_by_alt_text("Pratinjau foto ciri khas")).to_be_visible()
+            fits_viewport(page)
         if capture:
             screenshot(page, f"pratinjau-foto-{width}")
         submit.click()
 
         expect(page.get_by_text("Pencarian foto aktif", exact=True)).to_be_visible()
+        expect(page.locator(".photo-search-selection")).to_contain_text("2 foto" if capture or mobile else "1 foto")
         expect(page.locator(".report-card").first).to_contain_text("Botol biru temuan")
         expect(page.get_by_role("searchbox")).to_have_count(0)
         check_detail_return(
@@ -138,7 +150,7 @@ def check_suggestions(browser, width, capture=False):
         order = panel.get_by_role("link", name="Kemiripan")
         order.click()
         expect(order).to_have_attribute("aria-current", "true")
-        expect(panel.get_by_text("Dibandingkan lewat teks")).to_be_visible()
+        expect(panel.get_by_text("Kata yang sama", exact=False).first).to_be_visible()
         expect(page.get_by_text("Saran pasangan laporan di area sama")).to_be_visible()
         fits_viewport(page)
         if capture:
@@ -165,7 +177,10 @@ def check_no_javascript(browser):
         page.goto(f"{BASE}/")
         page.locator("#photo-search-fallback summary").click()
         page.get_by_label("Pilih Foto").set_input_files(PHOTO)
+        page.get_by_text("Tambah hingga 2 foto (opsional)", exact=True).click()
+        page.get_by_label("Foto sudut lain", exact=True).set_input_files(PHOTO)
         page.locator("#photo-search-form").get_by_role("button", name="Cari", exact=True).click()
+        expect(page.locator(".photo-search-selection")).to_contain_text("2 foto")
         expect(page.locator(".report-card").first).to_contain_text("Botol biru temuan")
         check_detail_return(page, page.locator(".report-card").first, "Botol biru temuan", "Kembali ke hasil pencarian")
         expect(page.get_by_text("Pencarian foto aktif", exact=True)).to_be_visible()

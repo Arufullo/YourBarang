@@ -67,7 +67,7 @@ class ReportController extends Controller
         return view('reports.index', [
             ...$this->lookups(),
             'reports' => $photo
-                ? $photoSearch->results($reports, $photo['vector'])
+                ? $photoSearch->results($reports, $photo['vectors'])
                 : $reports->latest($found ? 'status_updated_at' : 'created_at')->latest('id')->paginate(18)->withQueryString(),
             'found' => $found,
             'filters' => $filters,

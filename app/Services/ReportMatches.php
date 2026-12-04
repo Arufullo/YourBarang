@@ -115,35 +115,35 @@ class ReportMatches
         $otherText = ReportEmbeddings::textVector($other);
         $ownPhoto = ReportEmbeddings::photoVector($own);
         $otherPhoto = ReportEmbeddings::photoVector($other);
-        $photo = $ownPhoto && $otherPhoto;
+        $photoScore = $ownPhoto && $otherPhoto ? EmbeddingModels::cosine($ownPhoto, $otherPhoto) : null;
+        $left = $this->words($own);
+        $right = $this->words($other);
+        $shared = array_intersect($right, $left);
 
         $textScore = $ownText && $otherText
             ? max(0, EmbeddingModels::cosine($ownText, $otherText))
-            : $this->sharedWords($own, $other);
+            : count($shared) / max(1, count(array_unique([...$left, ...$right])));
         $weights = config('yourbarang.match_weights');
         $dataScore = (0.65 * (int) $sameArea) + (0.35 * (1 - $dayGap / 7));
         $score = $textScore * $weights['text'] + $dataScore * $weights['incident'];
         $weight = $weights['text'] + $weights['incident'];
 
-        if ($photo) {
-            $score += max(0, EmbeddingModels::cosine($ownPhoto, $otherPhoto)) * $weights['photo'];
+        if ($photoScore !== null) {
+            $score += max(0, $photoScore) * $weights['photo'];
             $weight += $weights['photo'];
         }
 
-        return ['score' => $score / $weight, 'photo_compared' => $photo];
+        return [
+            'score' => $score / $weight,
+            'photo_similar' => $photoScore !== null && $photoScore > config('yourbarang.photo_threshold'),
+            'shared_words' => array_slice(array_filter($shared, static fn (string $word) => mb_strlen($word) >= 3), 0, 3),
+        ];
     }
 
-    private function sharedWords(Report $a, Report $b): float
+    private function words(Report $report): array
     {
-        $tokens = static function (Report $report): array {
-            $words = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($report->title.' '.$report->description), flags: PREG_SPLIT_NO_EMPTY);
+        $words = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($report->title.' '.$report->description), flags: PREG_SPLIT_NO_EMPTY);
 
-            return array_unique(array_diff($words, ['di', 'ke', 'dari', 'dan', 'yang', 'ada', 'ini', 'pada', 'dengan', 'saya', 'barang']));
-        };
-        $left = $tokens($a);
-        $right = $tokens($b);
-        $total = count(array_unique([...$left, ...$right]));
-
-        return $total ? count(array_intersect($left, $right)) / $total : 0.0;
+        return array_unique(array_diff($words, ['di', 'ke', 'dari', 'dan', 'yang', 'ada', 'ini', 'pada', 'dengan', 'saya', 'barang']));
     }
 }

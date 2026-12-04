@@ -66,7 +66,8 @@ class MatchingTest extends TestCase
 
         $this->actingAs($lost->owner)->get(route('dashboard'))->assertSeeInOrder([$poor->title, $good->title]);
         $this->get(route('dashboard', ['urutan_saran' => 'kemiripan']))
-            ->assertSeeInOrder([$good->title, $poor->title])->assertSee('Dibandingkan lewat teks');
+            ->assertSeeInOrder([$good->title, $poor->title])
+            ->assertSee('Kata yang sama')->assertDontSee('Foto tampak mirip');
     }
 
     public function test_photo_search_reuses_filters_rank_and_session_until_cleared_or_expired(): void
@@ -108,6 +109,52 @@ class MatchingTest extends TestCase
         $this->post(route('photo-search.store', $filter), ['search_photo' => $this->photo()])->assertRedirect($url);
         $this->travel(16)->minutes();
         $this->get($url)->assertSee('Pencarian foto sudah berakhir.')->assertSee($weak->title)->assertSessionMissing('report_photo_search');
+    }
+
+    public function test_optional_photos_reorder_results_and_invalid_extras_keep_the_active_search(): void
+    {
+        $lookalike = $this->report(Report::FOUND, 'Botol polos serupa', '2026-11-01', ['photo' => 'reports/plain.jpg']);
+        $match = $this->report(Report::FOUND, 'Botol dengan stiker', '2026-11-01', ['photo' => 'reports/sticker.jpg']);
+        foreach ([[$lookalike, [1.0, 0.0]], [$match, [0.8, 0.6]]] as [$report, $vector]) {
+            $report->embedding()->create([
+                'photo_model' => EmbeddingModels::PHOTO_VERSION,
+                'photo_source' => $report->photo,
+                'photo_vector' => $vector,
+            ]);
+        }
+
+        $models = $this->partialMock(EmbeddingModels::class);
+        $models->shouldReceive('photoAvailable')->andReturn(true);
+        $models->shouldReceive('photo')->once()->andReturn(['vector' => [1.0, 0.0], 'preview' => 'aGVsbG8=']);
+        $models->shouldReceive('searchPhotos')->once()->withArgs(fn (array $paths) => count($paths) === 3)
+            ->andReturn([
+                ['vector' => [1.0, 0.0], 'preview' => 'aGVsbG8='],
+                ['vector' => [0.8, 0.6]],
+                ['vector' => [0.8, 0.6]],
+            ]);
+
+        $upload = route('photo-search.store');
+        $this->post($upload, ['search_photo' => $this->photo()])->assertSessionHasNoErrors();
+        $legacyKey = session('report_photo_search');
+        // A search started before deployment can still be read from the old cache format.
+        Cache::put($legacyKey, ['vector' => [1.0, 0.0], 'preview' => 'aGVsbG8=', 'model' => EmbeddingModels::PHOTO_VERSION], 900);
+        $this->get(route('reports.index'))->assertSeeInOrder([$lookalike->title, $match->title]);
+
+        $this->post($upload, [
+            'search_photo' => $this->photo(),
+            'extra_photos' => ['detail' => UploadedFile::fake()->create('detail.pdf')],
+        ])->assertSessionHasErrorsIn('photoSearch', 'search_photo')->assertSessionHas('report_photo_search', $legacyKey);
+        $this->post($upload, [
+            'search_photo' => $this->photo(),
+            'extra_photos' => ['detail' => $this->photo(), 'angle' => $this->photo(), 'fourth' => $this->photo()],
+        ])->assertSessionHasErrorsIn('photoSearch', 'search_photo')->assertSessionHas('report_photo_search', $legacyKey);
+
+        $this->post($upload, [
+            'search_photo' => $this->photo(),
+            'extra_photos' => ['detail' => $this->photo(), 'angle' => $this->photo()],
+        ])->assertSessionHasNoErrors();
+        $this->assertNull(Cache::get($legacyKey));
+        $this->get(route('reports.index'))->assertSee('3 foto')->assertSeeInOrder([$match->title, $lookalike->title]);
     }
 
     public function test_photo_results_paginate_and_validate_uploads(): void
