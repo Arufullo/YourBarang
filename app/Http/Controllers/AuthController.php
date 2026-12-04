@@ -44,7 +44,7 @@ class AuthController extends Controller
         ]);
         $data['email'] = mb_strtolower($data['email']);
 
-        if (strlen($data['password']) > 72 || ! Auth::attempt($data)) {
+        if (strlen($data['password']) > 72 || ! Auth::attempt($data + ['active' => true])) {
             throw ValidationException::withMessages(['email' => 'Email atau kata sandi salah.']);
         }
 

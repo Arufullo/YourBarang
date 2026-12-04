@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountAdminController;
 use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClaimController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\PhotoSearchController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportDiscussionController;
+use App\Http\Controllers\ReportLookupController;
 use App\Models\Report;
 use Illuminate\Support\Facades\Route;
 
@@ -68,6 +70,13 @@ Route::middleware('auth')->group(function () {
     Route::patch('/klaim/{claim}/jadwal/{handover}', [HandoverController::class, 'update'])->whereNumber('handover')->name('handovers.update');
 
     Route::prefix('admin')->name('admin.')->middleware('can:archive-reports')->group(function () {
+        Route::get('/akun', [AccountAdminController::class, 'index'])->name('accounts.index');
+        Route::patch('/akun/{account}', [AccountAdminController::class, 'update'])->whereNumber('account')->name('accounts.update');
+        Route::prefix('data/{lookup}')->where(['lookup' => 'kategori|area'])->name('lookups.')->group(function () {
+            Route::get('/{entry?}', [ReportLookupController::class, 'index'])->whereNumber('entry')->name('index');
+            Route::post('/', [ReportLookupController::class, 'save'])->name('store');
+            Route::patch('/{entry}', [ReportLookupController::class, 'save'])->whereNumber('entry')->name('update');
+        });
         Route::get('/barang-ketemu', [ArchiveController::class, 'index'])->name('reports.index');
         Route::patch('/barang-ketemu/{report}/arsip', [ArchiveController::class, 'update'])->name('reports.archive');
         Route::get('/verifikasi-selesai', [ArchiveController::class, 'pendingCompletions'])->name('completions.index');

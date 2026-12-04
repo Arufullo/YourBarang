@@ -41,7 +41,7 @@
         @if (session('notice'))
             <p class="alert alert-success" role="status">{{ session('notice') }}</p>
         @endif
-        @if ($errors->getBag('default')->any())
+        @if ($errors->getBag('default')->any() && ! request()->routeIs('login', 'register'))
             <div class="alert alert-danger" role="alert">
                 <ul class="mb-0 ps-3">
                     @foreach ($errors->getBag('default')->all() as $error)
