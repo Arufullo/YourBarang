@@ -6,8 +6,11 @@ use App\Models\Area;
 use App\Models\Category;
 use App\Models\Claim;
 use App\Models\Report;
+use App\Services\PhotoSearch;
+use App\Services\ReportMatches;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -18,22 +21,29 @@ use Throwable;
 
 class ReportController extends Controller
 {
-    public function index(Request $request): View
+    public static function filterRules(): array
     {
-        $found = $request->routeIs('reports.found');
-        $filters = $request->validate([
+        return [
             'q' => ['nullable', 'string', 'max:100'],
             'kind' => ['nullable', Rule::in([Report::LOST, Report::FOUND])],
             'category_id' => ['nullable', 'integer'],
             'area_id' => ['nullable', 'integer'],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d'],
-            'status' => ['nullable', Rule::in(Report::OPEN)],
-        ]);
+            'status' => ['nullable', Rule::in(Report::PUBLIC)],
+        ];
+    }
 
-        $reports = Report::with('area')->whereIn('status', $found ? [Report::COMPLETED] : Report::OPEN);
+    public function index(Request $request, PhotoSearch $photoSearch): View
+    {
+        $found = $request->routeIs('reports.found');
+        $filters = $request->validate(self::filterRules());
+        $photo = $found ? null : $photoSearch->active($request);
 
-        foreach (['kind', 'category_id', 'area_id', ...($found ? [] : ['status'])] as $field) {
+        $statuses = $found ? [Report::COMPLETED] : (isset($filters['status']) ? [$filters['status']] : Report::OPEN);
+        $reports = Report::with('area')->whereIn('status', $statuses);
+
+        foreach (['kind', 'category_id', 'area_id'] as $field) {
             if (isset($filters[$field])) {
                 $reports->where($field, $filters[$field]);
             }
@@ -49,14 +59,17 @@ class ReportController extends Controller
             $reports->where('occurred_on', '>=', $filters['from']);
         }
         if (isset($filters['to'])) {
-            $reports->where('occurred_on', '<=', $filters['to']);
+            $reports->where('occurred_on', '<', Carbon::parse($filters['to'])->addDay()->toDateString());
         }
 
         return view('reports.index', [
             ...$this->lookups(),
-            'reports' => $reports->latest($found ? 'status_updated_at' : 'created_at')->latest('id')->paginate(18)->withQueryString(),
+            'reports' => $photo
+                ? $photoSearch->results($reports, $photo['vector'])
+                : $reports->latest($found ? 'status_updated_at' : 'created_at')->latest('id')->paginate(18)->withQueryString(),
             'found' => $found,
             'filters' => $filters,
+            'photo' => $photo,
         ]);
     }
 
@@ -123,11 +136,14 @@ class ReportController extends Controller
         return to_route('reports.show', $report)->with('notice', 'Laporan diterbitkan.');
     }
 
-    public function dashboard(Request $request): View
+    public function dashboard(Request $request, ReportMatches $matches): View
     {
         $user = $request->user();
+        $bySimilarity = $request->query('urutan_saran') === 'kemiripan';
 
         return view('dashboard', [
+            'matches' => $matches->forUser($user->id, $bySimilarity),
+            'matchesBySimilarity' => $bySimilarity,
             'reports' => $user->reports()->with('history.actor')->latest('id')->paginate(10, pageName: 'laporan'),
             'claims' => Claim::with('foundReport', 'latestHandover')
                 ->where(fn ($query) => $query->where('claimant_id', $user->id)->orWhereHas('foundReport', fn ($report) => $report->where('user_id', $user->id)))

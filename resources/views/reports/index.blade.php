@@ -9,6 +9,12 @@
             <label class="visually-hidden" for="q">Cari nama barang</label>
             <input class="form-control" type="search" id="q" name="q" placeholder="Cari nama barang atau lokasi" value="{{ $filters['q'] ?? '' }}" maxlength="100">
             <button class="btn btn-outline-secondary">Cari</button>
+            @unless ($found)
+                <button class="btn btn-outline-secondary photo-search-trigger" type="button" id="open-photo-search" aria-haspopup="dialog" aria-controls="photo-dialog">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                    {{ $photo ? 'Ganti Foto' : 'Cari lewat foto' }}
+                </button>
+            @endunless
         </div>
         <details class="filter-panel mb-4" @if (collect($filters)->except('q')->filter()->isNotEmpty()) open @endif>
             <summary>Filter laporan</summary>
@@ -39,7 +45,7 @@
                             <label class="form-label" for="status">Status</label>
                             <select class="form-select" id="status" name="status">
                                 <option value="">Semua laporan terbuka</option>
-                                @foreach (App\Models\Report::OPEN as $status)
+                                @foreach (App\Models\Report::PUBLIC as $status)
                                     <option @selected(($filters['status'] ?? '') === $status)>{{ $status }}</option>
                                 @endforeach
                             </select>
@@ -59,7 +65,10 @@
             </div>
         </details>
     </form>
-    <p class="small text-muted">{{ $reports->total() }} laporan</p>
+    @unless ($found)
+        @include('reports.photo-search')
+    @endunless
+    <p class="small text-muted" @if ($photo) role="status" @endif>{{ $photo ? $reports->total().' kandidat berdasarkan foto' : $reports->total().' laporan' }}</p>
     <div class="report-grid">
         @forelse ($reports as $report)
             <a class="report-card" href="{{ route('reports.show', $report) }}">
@@ -78,7 +87,10 @@
             </a>
         @empty
             <div class="empty-state">
-                <p class="mb-0">{{ collect($filters)->filter()->isNotEmpty() ? 'Belum ada laporan yang cocok.' : ($found ? 'Belum ada barang yang selesai diserahkan.' : 'Belum ada laporan aktif.') }}</p>
+                <p class="mb-0">{{ $photo ? 'Belum ada barang yang mirip.' : (collect($filters)->filter()->isNotEmpty() ? 'Belum ada laporan yang cocok.' : ($found ? 'Belum ada barang yang selesai diserahkan.' : 'Belum ada laporan aktif.')) }}</p>
+                @if ($photo)
+                    <p class="small text-muted mt-2 mb-0">Coba foto dari sudut lain atau longgarkan filter.</p>
+                @endif
             </div>
         @endforelse
     </div>

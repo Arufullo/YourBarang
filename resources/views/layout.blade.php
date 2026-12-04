@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{{ asset('assets/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/styles.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/yourbarang.css') }}">
+    @stack('scripts')
 </head>
 <body>
     <a class="skip-link" href="#main">Lewati ke konten</a>

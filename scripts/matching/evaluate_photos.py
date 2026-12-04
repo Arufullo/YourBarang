@@ -1,0 +1,55 @@
+"""Measure photo retrieval on a labelled gallery and separate query photographs."""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+
+from embed import PhotoEncoder
+
+
+def evaluate(manifest, encoder, threshold):
+    labels = json.loads(manifest.read_text(encoding="utf-8"))
+    root = manifest.parent
+    gallery = labels["gallery"]
+    queries = labels["queries"]
+    positives = [query for query in queries if query["expected"] is not None]
+    negatives = [query for query in queries if query["expected"] is None]
+    if len(gallery) < 6 or len(positives) < 5 or not negatives:
+        raise ValueError("Gunakan minimal 6 kandidat, 5 foto pencarian yang memiliki pasangan, dan 1 foto tanpa pasangan.")
+
+    if any(query["photo"] in gallery.values() for query in queries):
+        raise ValueError("Gunakan foto pencarian terpisah dari foto indeks.")
+
+    ids = list(gallery)
+    vectors = np.array([encoder.encode(root / gallery[key])["vector"] for key in ids])
+    hits = misses = false_matches = 0
+
+    for query in queries:
+        expected = query["expected"]
+        if expected is not None and expected not in gallery:
+            raise ValueError(f"Kandidat {expected} tidak ada dalam galeri.")
+        scores = vectors @ np.array(encoder.encode(root / query["photo"])["vector"])
+        ranked = sorted(zip(ids, scores.tolist()), key=lambda item: -item[1])
+        accepted = [key for key, score in ranked if score > threshold]
+        rank = accepted.index(expected) + 1 if expected in accepted else None
+        if expected is None:
+            false_matches += bool(accepted)
+        else:
+            hits += rank is not None and rank <= 5
+            misses += rank is None
+        print(f'{query["photo"]}: peringkat={rank}, skor tertinggi={ranked[0][1]:.3f}, diterima={len(accepted)}')
+
+    print(f'Top 5: {hits}/{len(positives)} · pasangan di luar ambang: {misses}/{len(positives)}')
+    print(f'Pencarian tanpa pasangan yang memunculkan hasil: {false_matches}/{len(negatives)}')
+    return hits / len(positives) >= 0.80
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path)
+    parser.add_argument("--models", type=Path, default=Path("storage/app/private/matching-models"))
+    parser.add_argument("--threshold", type=float, default=0.55)
+    args = parser.parse_args()
+    raise SystemExit(0 if evaluate(args.manifest, PhotoEncoder(args.models), args.threshold) else 1)

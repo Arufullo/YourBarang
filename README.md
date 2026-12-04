@@ -37,6 +37,31 @@ Pengarsipan otomatis nonaktif dengan `YOURBARANG_ARCHIVE_AFTER_DAYS=0`. Untuk me
 
 Setelah migrasi, jalankan `php artisan db:seed` untuk menambahkan 20 laporan aktif ke akun Pelapor Demo. Menjalankan seeder lagi dengan akun yang sama tidak menggandakan laporan contoh.
 
+## Saran pasangan dan pencarian foto
+
+Migrasi terbaru menyiapkan indeks pencocokan. **Saran Pasangan** di Aktivitas Saya langsung mencocokkan laporan aktif berdasarkan jenis, kategori, area, dan tanggal, termasuk laporan tanpa foto. Pasangan berarea sama menghasilkan satu notifikasi per pemilik. Gunakan **Kemiripan** untuk mengurutkan ulang dengan teks, foto jika tersedia, dan data kejadian.
+
+Pasang Python 3.11+ dan jalankan perintah berikut dari direktori aplikasi. Gunakan instalasi PHP yang dapat menjalankan proses lokal. Untuk menguji unggah 5 MB, atur `upload_max_filesize` minimal `5M` dan `post_max_size` minimal `8M`.
+
+```sh
+php artisan migrate
+python -m pip install -r scripts/matching/requirements.txt
+python scripts/matching/setup_models.py
+php artisan yourbarang:index-matches
+```
+
+Unduhan satu kali memasang [DINOv2 Small](https://huggingface.co/Xenova/dinov2-small) untuk foto dan [multilingual E5 Small](https://huggingface.co/Xenova/multilingual-e5-small) untuk teks. Skrip memverifikasi checksum setiap berkas. Pilih `--photo-only` untuk memasang model foto saja. Pencarian dan pengindeksan berjalan lokal, dan pemeringkatan masih menggunakan kemiripan kata saat vektor teks belum tersedia.
+
+Jika perlu, arahkan `YOURBARANG_MODEL_PYTHON` ke executable Python yang berisi dependensi. Untuk lokasi model khusus, samakan `YOURBARANG_MODEL_DIRECTORY` dan argumen `--directory` pada skrip setup. Gunakan `php artisan schedule:work` untuk menyelaraskan indeks dan notifikasi secara berkala.
+
+### Uji pencocokan
+
+- Jalankan `php artisan test --filter=MatchingTest` untuk menguji aturan saran, notifikasi, filter foto, urutan hasil, pagination, validasi, dan batas waktu 15 menit dengan vektor yang dikendalikan oleh tes.
+- Untuk uji foto PRD, siapkan minimal enam foto galeri termasuk barang sejenis yang berbeda, lima foto objek yang sama dari sudut berbeda, dan satu foto tanpa pasangan. Simpan manifest JSON dengan `gallery` berupa pemetaan ID ke nama berkas foto, serta `queries` berupa daftar objek dengan kolom `photo` dan `expected`. Isi `expected` dengan ID di galeri atau `null` untuk foto tanpa pasangan. Jalankan `python scripts/matching/evaluate_photos.py manifest.json`. Target PRD adalah minimal empat dari lima foto menampilkan laporan yang benar di lima teratas.
+- Untuk memeriksa pengaruh F13, isi judul dan deskripsi berbahasa Indonesia untuk pasangan barang sama, mirip, dan berbeda dalam kategori yang sama. Sertakan laporan tanpa foto. Bandingkan posisi kandidat benar pada **Area & waktu** dan **Kemiripan**, lalu catat berapa yang muncul di lima teratas dan berapa yang terlewat.
+
+Ambang awal foto `0.55` dapat diubah dengan `YOURBARANG_PHOTO_THRESHOLD` setelah evaluasi data kampus. Peringkat kemiripan hanya mengubah urutan Saran. Notifikasi mengikuti B9, yaitu pasangan baru di area yang sama.
+
 ## Pengujian
 
 Siapkan database MySQL khusus pengujian dan berikan akun MySQL yang dipakai oleh pengujian izin mengelola tabel di sana. Pengujian membuat ulang tabel dalam database ini.

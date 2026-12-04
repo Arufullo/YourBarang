@@ -9,6 +9,7 @@
             <p class="text-muted mb-0">{{ auth()->user()->name }}</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-secondary" href="#saran">Saran</a>
             @can('archive-reports')
                 <a class="btn btn-outline-secondary" href="{{ route('admin.reports.index') }}">Kelola Barang Ketemu</a>
             @endcan
@@ -80,11 +81,18 @@
             </div>
         </section>
         <section class="col-lg-5" aria-labelledby="notifications">
-            <div class="panel">
+            @include('reports.matches')
+            <div class="panel mt-4">
                 <h2 id="notifications">Notifikasi</h2>
                 @forelse ($notifications as $notification)
                     <article class="border-bottom mb-3 pb-3">
-                        <h3><a href="{{ route('claims.show', $notification->data['claim_id']) }}">{{ $notification->data['title'] }}</a></h3>
+                        <h3>
+                            @if ($notification->type === App\Notifications\ReportMatchFound::class)
+                                <a href="#saran">{{ $notification->data['title'] }}</a>
+                            @else
+                                <a href="{{ route('claims.show', $notification->data['claim_id']) }}">{{ $notification->data['title'] }}</a>
+                            @endif
+                        </h3>
                         <p class="mb-1">{{ $notification->data['message'] }}</p>
                         <small class="text-muted"><x-wib-time :date="$notification->created_at" /></small>
                     </article>

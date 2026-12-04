@@ -2,6 +2,9 @@
 
 use App\Models\Report;
 use App\Models\User;
+use App\Services\EmbeddingModels;
+use App\Services\ReportEmbeddings;
+use App\Services\ReportMatches;
 use Database\Seeders\DemoReportSeeder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -67,3 +70,36 @@ Artisan::command('yourbarang:archive-expired', function (): void {
 if (config('yourbarang.archive_after_days') > 0) {
     Schedule::command('yourbarang:archive-expired')->daily()->withoutOverlapping(60);
 }
+
+Artisan::command('yourbarang:index-matches {--scheduled}', function (EmbeddingModels $models, ReportEmbeddings $embeddings, ReportMatches $matches): int {
+    foreach (Report::where('status', Report::ACTIVE)->where('kind', Report::FOUND)->lazyById() as $found) {
+        $matches->notifyNewPairs($found);
+    }
+
+    if (! $models->photoAvailable() && ! $models->textAvailable()) {
+        if (! $this->option('scheduled')) {
+            $this->error('Model belum dipasang. Jalankan python scripts/matching/setup_models.py.');
+
+            return 1;
+        }
+
+        return 0;
+    }
+
+    $failed = 0;
+    foreach (Report::whereIn('status', Report::PUBLIC)->with('embedding')->lazyById() as $report) {
+        try {
+            $embeddings->refresh($report);
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->warn('Indeks laporan #'.$report->id.' gagal diperbarui.');
+            $failed++;
+        }
+    }
+
+    $this->info('Pemutakhiran indeks selesai. Laporan gagal: '.$failed.'.');
+
+    return $failed ? 1 : 0;
+})->purpose('Perbarui saran dan indeks pencocokan untuk laporan yang sudah ada');
+
+Schedule::command('yourbarang:index-matches --scheduled')->hourly()->withoutOverlapping(60);

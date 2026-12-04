@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['category_id', 'area_id', 'kind', 'title', 'description', 'private_details', 'occurred_on', 'occurred_at', 'photo'])]
 class Report extends Model
@@ -28,6 +29,8 @@ class Report extends Model
     public const ARCHIVED = 'Diarsipkan';
 
     public const OPEN = [self::ACTIVE, self::PENDING];
+
+    public const PUBLIC = [...self::OPEN, self::COMPLETED];
 
     protected function casts(): array
     {
@@ -56,7 +59,12 @@ class Report extends Model
 
     public function isVisible(): bool
     {
-        return in_array($this->status, [...self::OPEN, self::COMPLETED], true);
+        return in_array($this->status, self::PUBLIC, true);
+    }
+
+    public function embedding(): HasOne
+    {
+        return $this->hasOne(ReportEmbedding::class);
     }
 
     public function changeStatus(string $status, ?int $actorId, ?string $reason = null): void

@@ -52,7 +52,54 @@
     overflow-wrap: anywhere;
 }
 
+.photo-search-trigger .icon {
+    width: 18px;
+    height: 18px;
+}
+
+.photo-search-active {
+    height: auto;
+    min-height: 48px;
+}
+
+.photo-search-active button {
+    flex-shrink: 0;
+}
+
+#search-photo::file-selector-button {
+    min-height: 42px;
+}
+
+.match-panel {
+    scroll-margin-top: 16px;
+}
+
+.match-order {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.match-order [aria-current="true"] {
+    color: var(--primary);
+    background-color: var(--lost);
+    border-color: var(--primary);
+}
+
+.match-item:last-of-type {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
 @media (max-width: 575px) {
+    .list-tools .form-control {
+        flex-basis: 100%;
+    }
+
+    .list-tools .btn {
+        flex: 1;
+    }
+
     .header-inner {
         flex-wrap: wrap;
         padding-block: 12px;
