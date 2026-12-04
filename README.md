@@ -23,6 +23,14 @@ php artisan serve
 
 Buka `http://localhost:8000`. Beranda dan Barang Ketemu dapat dibuka tanpa akun.
 
+## Login Google
+
+Buat OAuth Client ID bertipe **Web application** di [Google Auth Platform](https://console.cloud.google.com/auth/clients). Tambahkan URI callback aplikasi ke **Authorized redirect URIs**, misalnya `http://localhost:8000/auth/google/callback` untuk lokal atau `https://domain-aplikasi/auth/google/callback` untuk server. Saat aplikasi Google berstatus **Testing**, tambahkan akun penguji ke daftar **Test users**.
+
+Isi `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` di `.env` server. Setel `GOOGLE_REDIRECT_URI` ke URI yang persis sama dengan yang terdaftar, atau kosongkan untuk memakai `APP_URL` diikuti `/auth/google/callback`. Jalankan `php artisan migrate` lalu perbarui cache konfigurasi jika dipakai. Jaga rahasia OAuth di konfigurasi server.
+
+Tombol **Lanjutkan dengan Google** tampil di Masuk dan Daftar setelah konfigurasi terisi. Pemilik akun lama dapat masuk dengan kata sandi, membuka **Aktivitas Saya → Akun Google**, lalu menghubungkan akun Google yang memakai email sama. Akun Google baru mendapat peran pengguna biasa. Akun yang dihubungkan tetap memakai peran dan data sebelumnya.
+
 ## Coba serah terima
 
 1. Daftarkan dua akun. Dengan akun penemu, buat laporan **Temuan**. Opsional, jalankan `php artisan yourbarang:demo penemu@example.test` untuk menambahkan 10 laporan **Hilang** dan 10 laporan **Temuan** ke akun penemu yang sudah terdaftar.
