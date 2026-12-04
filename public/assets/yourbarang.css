@@ -31,6 +31,41 @@
     margin-bottom: clamp(20px, 3vw, 32px);
 }
 
+.google-sign-in {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid #747775;
+    background: #fff;
+    color: #1f1f1f;
+    font: 500 .875rem/1.4 Roboto, Arial, sans-serif;
+}
+
+.google-sign-in:hover,
+.google-sign-in:focus-visible {
+    background: #f0f4f9;
+    color: #1f1f1f;
+    border-color: #747775;
+}
+
+.google-sign-in svg {
+    flex: none;
+}
+
+.auth-divider {
+    margin: 14px 0;
+    color: var(--muted);
+    text-align: center;
+    font-size: .8125rem;
+}
+
+.google-link-form {
+    max-width: 25rem;
+}
+
 .page-intro h1 {
     margin: 0;
     font-size: clamp(1.75rem, 1.25rem + 1.5vw, 2.65rem);

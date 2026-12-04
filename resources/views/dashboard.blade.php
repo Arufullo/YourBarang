@@ -210,4 +210,25 @@
             </div>
         </section>
     </div>
+
+    @if (App\Services\GoogleOAuth::enabled())
+        <section class="panel mt-4" aria-labelledby="google-account-heading">
+            <h2 id="google-account-heading">Akun Google</h2>
+            @if (auth()->user()->google_sub !== null)
+                <p class="text-muted mb-0">Akun Google sudah terhubung.</p>
+            @else
+                <details class="dashboard-history" @if ($errors->has('password')) open @endif>
+                    <summary>Hubungkan akun Google</summary>
+                    <form class="google-link-form mt-3" method="post" action="{{ route('google.link') }}">
+                        @csrf
+                        <label class="form-label" for="google-link-password">Kata sandi YourBarang</label>
+                        <input class="form-control" id="google-link-password" type="password" name="password"
+                            autocomplete="current-password" @error('password') aria-invalid="true" @enderror required maxlength="72">
+                        <p class="small text-muted mt-2 mb-3">Pilih akun Google yang menggunakan email yang sama.</p>
+                        <button class="btn btn-primary" type="submit">Hubungkan dengan Google</button>
+                    </form>
+                </details>
+            @endif
+        </section>
+    @endif
 @endsection
