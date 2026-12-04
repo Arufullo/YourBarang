@@ -243,12 +243,10 @@ def check_mobile_tabs(browser, reduced_motion):
         visibility.tap()
         expect(password).to_have_attribute("type", "password")
         screenshot(page, f"masuk-{browser.browser_type.name}-320")
-        password.press("Enter")
-        try:
-            expect(page.get_by_role("heading", name="Buat Laporan", exact=True)).to_be_visible()
-        except AssertionError:
-            print("Login result:", page.locator("main h1, main .field-error").all_text_contents(), flush=True)
-            raise
+        with page.expect_response(lambda response: response.request.method == "POST" and urlsplit(response.url).path == "/masuk") as submitted:
+            password.press("Enter")
+        assert submitted.value.status == 302, f"Expected login redirect, received HTTP {submitted.value.status}"
+        expect(page.get_by_role("heading", name="Buat Laporan", exact=True)).to_be_visible()
         expect(tabs.get_by_role("link", name="Lapor")).to_have_attribute("aria-current", "page")
         screenshot(page, f"buat-laporan-{browser.browser_type.name}-320")
         tabs.get_by_role("link", name="Profil").tap()
@@ -290,17 +288,18 @@ def check_admin(browser, width):
 
 
 with sync_playwright() as playwright:
-    with closing(playwright.chromium.launch()) as chromium:
+    with closing(playwright.chromium.launch()) as chromium, closing(playwright.webkit.launch()) as webkit:
+        # The guest rate limiter shares a bucket across logins and photo uploads on loopback.
+        # Start with login flows, which have a lower limit than uploads.
+        check_suggestions(chromium, 360, capture=True)
+        check_suggestions(chromium, 1280, capture=True)
+        check_mobile_tabs(chromium, "reduce")
+        check_admin(chromium, 360)
+        check_admin(chromium, 1280)
+        check_mobile_tabs(webkit, "no-preference")
         check_search(chromium, 320, 568, touch=True, mobile=True)
         check_search(chromium, 360, 800, touch=True, mobile=True)
         check_search(chromium, 768, 900)
         check_search(chromium, 1280, 900, capture=True)
-        check_suggestions(chromium, 360, capture=True)
-        check_suggestions(chromium, 1280, capture=True)
         check_no_javascript(chromium)
-        check_mobile_tabs(chromium, "reduce")
-        check_admin(chromium, 360)
-        check_admin(chromium, 1280)
-    with closing(playwright.webkit.launch()) as webkit:
         check_search(webkit, 390, 844, touch=True, mobile=True, capture=True)
-        check_mobile_tabs(webkit, "no-preference")
