@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -137,6 +138,92 @@ class ClaimController extends Controller
         }, 3);
 
         return to_route('claims.show', $claim)->with('notice', 'Keputusan klaim disimpan.');
+    }
+
+    public function dispute(Request $request, Claim $claim): RedirectResponse
+    {
+        Gate::authorize('view-claim', $claim);
+        $user = $request->user();
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:10', 'max:300'],
+        ]);
+
+        DB::transaction(function () use ($claim, $user, $data): void {
+            $locked = Claim::with('foundReport.owner', 'claimant', 'latestHandover')->lockForUpdate()->findOrFail($claim->id);
+            $isRejectedDispute = $locked->status === Claim::REJECTED
+                && $locked->claimant_id === $user->id
+                && in_array($locked->foundReport->status, Report::OPEN, true);
+            $isApprovedDispute = $locked->status === Claim::APPROVED
+                && ($locked->claimant_id === $user->id || $locked->finderIs($user))
+                && ! $locked->latestHandover?->isComplete();
+
+            abort_unless($isRejectedDispute || $isApprovedDispute, 409, 'Klaim ini tidak dapat disengketakan.');
+
+            if ($locked->latestHandover && ! $locked->latestHandover->cancelled_at) {
+                $locked->latestHandover->cancelled_at = now();
+                $locked->latestHandover->save();
+            }
+
+            $locked->status = Claim::UNDER_REVIEW;
+            $locked->dispute_reason = $data['reason'];
+            $locked->disputed_by = $user->id;
+            $locked->disputed_at = now();
+            $locked->save();
+
+            $otherParty = $locked->finderIs($user) ? $locked->claimant : $locked->foundReport->owner;
+            $otherParty->notify(new ClaimUpdate($locked->id, $locked->foundReport->title, 'Klaim diajukan ke antrean peninjauan admin.'));
+        }, 3);
+
+        return to_route('claims.show', $claim)->with('notice', 'Sengketa dikirim ke antrean peninjauan admin.');
+    }
+
+    public function disputeIndex(): View
+    {
+        return view('admin.disputes', [
+            'claims' => Claim::with(['foundReport.owner', 'lostReport', 'claimant', 'disputer'])
+                ->where('status', Claim::UNDER_REVIEW)
+                ->latest('disputed_at')
+                ->paginate(18),
+        ]);
+    }
+
+    public function resolveDispute(Request $request, Claim $claim): RedirectResponse
+    {
+        abort_unless($request->user()->isAdmin(), 403);
+        $user = $request->user();
+        $data = $request->validate([
+            'decision' => ['required', Rule::in(['return', 'reject'])],
+            'reason' => ['required', 'string', 'min:10', 'max:300'],
+        ]);
+
+        DB::transaction(function () use ($claim, $user, $data): void {
+            $locked = Claim::with('foundReport.owner', 'claimant')->lockForUpdate()->findOrFail($claim->id);
+            abort_unless($locked->status === Claim::UNDER_REVIEW, 409, 'Klaim ini tidak sedang dalam peninjauan.');
+
+            $reports = Report::whereKey(array_filter([$locked->found_report_id, $locked->lost_report_id]))
+                ->orderBy('id')->lockForUpdate()->get();
+            foreach ($reports as $report) {
+                if ($report->status === Report::PENDING) {
+                    $report->changeStatus(Report::ACTIVE, $user->id, 'Admin menyelesaikan sengketa klaim: '.$data['reason']);
+                }
+            }
+
+            $locked->status = $data['decision'] === 'return' ? Claim::PENDING : Claim::REJECTED;
+            $locked->reason = $data['reason'];
+            $locked->reviewed_by = $user->id;
+            $locked->reviewed_at = now();
+            $locked->save();
+
+            $message = $data['decision'] === 'return'
+                ? 'Admin mengembalikan klaim ke pemeriksaan.'
+                : 'Admin menolak klaim dalam peninjauan.';
+            Notification::sendNow(
+                [$locked->foundReport->owner, $locked->claimant],
+                new ClaimUpdate($locked->id, $locked->foundReport->title, $message),
+            );
+        }, 3);
+
+        return to_route('admin.disputes.index')->with('notice', 'Keputusan sengketa disimpan.');
     }
 
     private function ensureClaimable(Report $report, User $user): void

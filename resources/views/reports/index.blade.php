@@ -1,6 +1,17 @@
 @extends('layout')
 
-@section('title', $found ? 'Barang Ketemu' : 'Barang Hilang dan Temuan')
+@php
+    $mode = $dashboardMode ?? ($found ? 'ketemu' : 'all');
+    $pageTitles = [
+        'lost' => ['Dashboard Hilang', 'Daftar laporan barang hilang yang masih aktif atau menunggu pengambilan.'],
+        'found' => ['Dashboard Temuan', 'Daftar laporan barang temuan yang masih aktif atau menunggu pengambilan.'],
+        'ketemu' => ['Barang Ketemu', 'Postingan bertag Selesai yang sudah diterima kembali dan akan otomatis dihapus setelah 3 hari.'],
+        'all' => ['Barang Hilang dan Temuan', 'Cari barang yang hilang atau lihat temuan warga kampus.'],
+    ];
+    [$pageTitle, $pageSubtitle] = $pageTitles[$mode];
+@endphp
+
+@section('title', $pageTitle)
 
 @pushOnce('scripts')
     <script src="{{ asset('assets/report-form.js') }}" defer></script>
@@ -8,14 +19,25 @@
 
 @section('content')
     @php
-        $listingRoute = $found ? 'reports.found' : 'reports.index';
-        $detailContext = ['asal' => $found ? 'ketemu' : 'hasil', ...$filters];
+        $listingRoute = match ($mode) {
+            'lost' => 'reports.dashboard.lost',
+            'found' => 'reports.dashboard.found',
+            'ketemu' => 'reports.found',
+            default => 'reports.index',
+        };
+        $detailSource = match ($mode) {
+            'lost' => 'hilang',
+            'found' => 'temuan',
+            'ketemu' => 'ketemu',
+            default => 'hasil',
+        };
+        $detailContext = ['asal' => $detailSource, ...$filters];
         if ($reports->currentPage() > 1) {
             $detailContext['page'] = $reports->currentPage();
         }
         $keywordOnly = array_intersect_key($filters, ['q' => true]);
         $filterChips = array_filter([
-            'kind' => $filters['kind'] ?? null,
+            'kind' => in_array($mode, ['lost', 'found'], true) ? null : ($filters['kind'] ?? null),
             'category_id' => isset($filters['category_id']) ? ($categories->firstWhere('id', $filters['category_id'])?->name ?? 'Kategori') : null,
             'area_id' => isset($filters['area_id']) ? ($areas->firstWhere('id', $filters['area_id'])?->name ?? 'Area') : null,
             'status' => $found ? null : ($filters['status'] ?? null),
@@ -25,8 +47,8 @@
     @endphp
 
     <header class="page-intro">
-        <h1>{{ $found ? 'Barang Ketemu' : 'Barang Hilang dan Temuan' }}</h1>
-        <p>{{ $found ? 'Jelajahi laporan barang yang sudah diterima kembali.' : 'Cari barang yang hilang atau lihat temuan warga kampus.' }}</p>
+        <h1>{{ $pageTitle }}</h1>
+        <p>{{ $pageSubtitle }}</p>
     </header>
 
     <section class="report-search" aria-label="Pencarian laporan">
@@ -80,15 +102,17 @@
                     </summary>
                 <div class="report-filter-fields">
                     <div class="report-filter-grid">
-                        <div>
-                            <label class="form-label" for="kind">Jenis</label>
-                            <select class="form-select" id="kind" name="kind">
-                                <option value="">Semua jenis</option>
-                                @foreach ([App\Models\Report::LOST, App\Models\Report::FOUND] as $kind)
-                                    <option @selected(($filters['kind'] ?? '') === $kind)>{{ $kind }}</option>
-                                @endforeach
-                            </select>
-                        </div>
+                        @unless (in_array($mode, ['lost', 'found'], true))
+                            <div>
+                                <label class="form-label" for="kind">Jenis</label>
+                                <select class="form-select" id="kind" name="kind">
+                                    <option value="">Semua jenis</option>
+                                    @foreach ([App\Models\Report::LOST, App\Models\Report::FOUND] as $kind)
+                                        <option @selected(($filters['kind'] ?? '') === $kind)>{{ $kind }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endunless
                         @foreach (['category_id' => ['Kategori', $categories], 'area_id' => ['Area', $areas]] as $field => [$label, $options])
                             <div>
                                 <label class="form-label" for="{{ $field }}">{{ $label }}</label>
@@ -142,6 +166,13 @@
         </div>
     </section>
 
+    <nav class="status-dashboard-tabs" aria-label="Dashboard status laporan">
+        <a href="{{ route('reports.index') }}" @if ($mode === 'all') aria-current="page" @endif>Semua</a>
+        <a href="{{ route('reports.dashboard.lost') }}" @if ($mode === 'lost') aria-current="page" @endif>Hilang</a>
+        <a href="{{ route('reports.dashboard.found') }}" @if ($mode === 'found') aria-current="page" @endif>Temuan</a>
+        <a href="{{ route('reports.found') }}" @if ($mode === 'ketemu') aria-current="page" @endif>Barang Ketemu</a>
+    </nav>
+
     <p id="report-loading" class="small text-muted" role="status" hidden>Memuat laporan…</p>
     @if ($loadFailed)
         <p class="alert alert-danger" role="alert">Laporan gagal dimuat. <a href="{{ request()->fullUrl() }}">Coba lagi</a>.</p>
@@ -156,12 +187,14 @@
                         <span @class(['kind-label', 'lost' => $report->kind === App\Models\Report::LOST])>{{ $report->kind }}</span>
                         @if ($found)
                             <span class="status-label status-found">Sudah Ketemu</span>
+                            <span class="status-label">Selesai</span>
                         @endif
                     </div>
                     <h2>{{ $report->title }}</h2>
                     <p class="card-meta report-card-area">{{ $report->area->name }}</p>
                     @if ($found)
-                        <p class="card-meta status-update">Diperbarui <x-wib-time :date="$report->status_updated_at" /></p>
+                        @php($expiresAt = $report->status_updated_at->copy()->addDays(3))
+                        <p class="card-meta status-update">Diperbarui <x-wib-time :date="$report->status_updated_at" /> · Dihapus otomatis {{ $expiresAt->locale('id')->diffForHumans() }}</p>
                     @else
                         <p class="card-meta">{{ $report->occurred_on->locale('id')->translatedFormat('j M Y') }}{{ $report->occurred_at ? ' · '.substr($report->occurred_at, 0, 5).' WIB' : '' }}</p>
                     @endif

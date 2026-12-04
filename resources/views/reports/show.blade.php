@@ -61,6 +61,21 @@
                             <a class="btn btn-outline-secondary mt-3" href="{{ route('reports.edit', $report) }}">Ubah Laporan</a>
                         @endif
                         <a class="btn btn-outline-secondary mt-3" href="{{ route('dashboard') }}">Lihat Aktivitas Saya</a>
+                        @if (in_array($report->status, App\Models\Report::OPEN, true))
+                            @if ($report->completion_requested_at)
+                                <p class="small text-muted mt-3 mb-0">Verifikasi selesai dari pihak Anda sudah dicatat (<x-wib-time :date="$report->completion_requested_at" />). Menunggu verifikasi pihak lain atau persetujuan admin.</p>
+                            @else
+                                <details class="filter-panel mt-3">
+                                    <summary>Tandai Selesai</summary>
+                                    <form method="post" action="{{ route('reports.complete', $report) }}" class="mt-2">
+                                        @csrf
+                                        <label class="form-label" for="complete-note">Catatan penyelesaian (opsional)</label>
+                                        <textarea class="form-control" id="complete-note" name="note" maxlength="300" placeholder="Misal: Barang sudah dikembalikan ke pemilik."></textarea>
+                                        <button class="btn btn-primary mt-2">Verifikasi Selesai</button>
+                                    </form>
+                                </details>
+                            @endif
+                        @endif
                     @elseif ($report->isVisible())
                         <a class="btn btn-outline-secondary mt-3" href="{{ route('reports.messages', $report) }}">Kirim Pesan</a>
                     @endif

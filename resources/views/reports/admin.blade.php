@@ -5,7 +5,11 @@
 @section('content')
     <a class="back-link" href="{{ route('dashboard') }}">← Kembali ke Dashboard</a>
     <h1 class="mb-4">Kelola Barang Ketemu</h1>
-    <a class="btn btn-outline-secondary mb-3" href="{{ route('admin.moderation.index') }}">Moderasi Forum</a>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a class="btn btn-outline-secondary" href="{{ route('admin.completions.index') }}">Verifikasi Selesai</a>
+        <a class="btn btn-outline-secondary" href="{{ route('admin.disputes.index') }}">Sengketa Klaim</a>
+        <a class="btn btn-outline-secondary" href="{{ route('admin.moderation.index') }}">Moderasi Forum</a>
+    </div>
 
     <section class="row g-3 mb-4" aria-label="Statistik forum">
         <div class="col-6 col-md-3">

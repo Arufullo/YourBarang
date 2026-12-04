@@ -16,8 +16,8 @@
         <nav class="container-fluid page-container header-inner" aria-label="Navigasi utama">
             <a class="brand" href="{{ route('reports.index') }}">YourBarang</a>
             <div class="header-actions">
-                <a href="{{ route('reports.found') }}" @if (request()->routeIs('reports.found')) aria-current="page" @endif>Barang Ketemu</a>
                 @auth
+                    <a href="{{ route('profile.show') }}" @if (request()->routeIs('profile.*')) aria-current="page" @endif>Profil</a>
                     @php($notificationCount = $unreadNotificationsCount ?? auth()->user()->unreadNotifications()->count())
                     <div class="header-activity">
                         <a href="{{ route('dashboard') }}" @if (request()->routeIs('dashboard')) aria-current="page" @endif>Aktivitas Saya</a>

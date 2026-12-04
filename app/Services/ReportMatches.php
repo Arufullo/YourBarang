@@ -95,7 +95,7 @@ class ReportMatches
         }
     }
 
-    private function candidates(Report $report): Builder
+    public function candidates(Report $report): Builder
     {
         $lost = $report->kind === Report::LOST;
         $from = $report->occurred_on->copy()->addDays($lost ? 0 : -7)->toDateString();

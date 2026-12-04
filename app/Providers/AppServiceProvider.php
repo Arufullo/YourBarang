@@ -30,7 +30,9 @@ class AppServiceProvider extends ServiceProvider
         Report::observe(ReportMatchingObserver::class);
 
         Gate::define('archive-reports', fn (User $user): bool => $user->isAdmin());
-        Gate::define('view-claim', fn (User $user, Claim $claim): Response => $claim->claimant_id === $user->id || $claim->finderIs($user)
+        Gate::define('view-claim', fn (User $user, Claim $claim): Response => $claim->claimant_id === $user->id
+            || $claim->finderIs($user)
+            || ($user->isAdmin() && $claim->status === Claim::UNDER_REVIEW)
                 ? Response::allow()
                 : Response::denyAsNotFound());
     }

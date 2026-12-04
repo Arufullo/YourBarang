@@ -9,7 +9,10 @@
             <p>{{ auth()->user()->name }}</p>
         </div>
         <div class="dashboard-account-actions">
+            <a class="btn btn-outline-secondary" href="{{ route('profile.show') }}">Profil Akun</a>
             @can('archive-reports')
+                <a class="btn btn-outline-secondary" href="{{ route('admin.completions.index') }}">Verifikasi Selesai</a>
+                <a class="btn btn-outline-secondary" href="{{ route('admin.disputes.index') }}">Sengketa Klaim</a>
                 <a class="btn btn-outline-secondary" href="{{ route('admin.reports.index') }}">Kelola Barang Ketemu</a>
                 <a class="btn btn-outline-secondary" href="{{ route('admin.moderation.index') }}">Moderasi Forum</a>
             @endcan

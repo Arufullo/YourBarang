@@ -1050,3 +1050,54 @@
     .chat-thread { gap: 0.5rem; padding-inline: 0.375rem; }
     .chat-thread .chat-avatar { width: 2.25rem; height: 2.25rem; font-size: 1rem; }
 }
+
+.status-dashboard-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 18px 0 6px;
+}
+
+.status-dashboard-tabs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--outline);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.status-dashboard-tabs a:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.status-dashboard-tabs a[aria-current="page"] {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+}
+
+.match-contact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.profile-header-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    background: #f8dadb;
+    color: var(--primary);
+}

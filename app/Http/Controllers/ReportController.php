@@ -41,13 +41,33 @@ class ReportController extends Controller
 
     public function index(Request $request, PhotoSearch $photoSearch): View
     {
-        $found = $request->routeIs('reports.found');
+        $dashboardMode = match (true) {
+            $request->routeIs('reports.dashboard.lost') => 'lost',
+            $request->routeIs('reports.dashboard.found') => 'found',
+            $request->routeIs('reports.found') => 'ketemu',
+            default => 'all',
+        };
+
+        if ($dashboardMode === 'ketemu') {
+            Report::purgeExpiredCompleted();
+        }
+
+        $found = $dashboardMode === 'ketemu';
         $filters = $request->validate(self::filterRules());
         $photo = $found ? null : $photoSearch->active($request);
         $statuses = $found ? [Report::COMPLETED] : (isset($filters['status']) ? [$filters['status']] : Report::OPEN);
         $reports = Report::with('area')->visible()->whereIn('status', $statuses);
 
+        if ($dashboardMode === 'lost') {
+            $reports->where('kind', Report::LOST);
+        } elseif ($dashboardMode === 'found') {
+            $reports->where('kind', Report::FOUND);
+        }
+
         foreach (['kind', 'category_id', 'area_id'] as $field) {
+            if ($field === 'kind' && in_array($dashboardMode, ['lost', 'found'], true)) {
+                continue;
+            }
             if (isset($filters[$field])) {
                 $reports->where($field, $filters[$field]);
             }
@@ -83,6 +103,7 @@ class ReportController extends Controller
             ...$lookups,
             'reports' => $reports,
             'found' => $found,
+            'dashboardMode' => $dashboardMode,
             'filters' => $filters,
             'photo' => $photo,
             'loadFailed' => $loadFailed,
@@ -217,6 +238,66 @@ class ReportController extends Controller
         return to_route('reports.show', $report)->with('notice', 'Perubahan laporan disimpan.');
     }
 
+    public function markComplete(Request $request, Report $report): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user->id === $report->user_id, 403);
+        $data = $request->validate([
+            'note' => ['nullable', 'string', 'max:300'],
+            'paired_report_id' => ['nullable', 'integer', 'min:1'],
+            'from_suggestion' => ['nullable', 'boolean'],
+        ]);
+
+        $autoCompleted = DB::transaction(function () use ($report, $user, $data): bool {
+            $current = Report::lockForUpdate()->findOrFail($report->id);
+            abort_unless(in_array($current->status, Report::OPEN, true), 409, 'Laporan ini sudah selesai atau diarsipkan.');
+
+            $paired = $current->pairedReports();
+            $targetId = isset($data['paired_report_id']) ? (int) $data['paired_report_id'] : null;
+
+            if ($targetId !== null) {
+                $target = $paired->firstWhere('id', $targetId);
+                if ($target) {
+                    $target->linkTo($current);
+                    $paired = collect([$target]);
+                }
+            }
+
+            $otherVerified = $paired->filter(
+                fn (Report $other): bool => $other->completion_requested_at !== null && $other->completion_requested_by !== $user->id
+            );
+
+            if ($otherVerified->isNotEmpty()) {
+                $current->changeStatus(Report::COMPLETED, $user->id, 'Kedua pihak memverifikasi laporan selesai.');
+                foreach ($otherVerified as $other) {
+                    $lockedOther = Report::lockForUpdate()->find($other->id);
+                    if ($lockedOther && in_array($lockedOther->status, Report::OPEN, true)) {
+                        $lockedOther->changeStatus(Report::COMPLETED, $user->id, 'Kedua pihak memverifikasi laporan selesai.');
+                    }
+                }
+
+                return true;
+            }
+
+            $current->completion_requested_at = now();
+            $current->completion_requested_by = $user->id;
+            $current->completion_note = $data['note'] ?? null;
+            $current->save();
+
+            return false;
+        }, 3);
+
+        $notice = $autoCompleted
+            ? 'Kedua pihak telah memverifikasi. Laporan otomatis masuk ke Barang Ketemu.'
+            : 'Verifikasi selesai dari 1 pihak dicatat. Menunggu verifikasi pihak lain atau pemeriksaan admin.';
+
+        if ($request->boolean('from_suggestion')) {
+            return redirect(route('dashboard').'#saran')->with('notice', $notice);
+        }
+
+        return to_route('reports.show', $report)->with('notice', $notice);
+    }
+
     private function authorizeEdit(Request $request, Report $report): void
     {
         abort_unless($request->user()->id === $report->user_id, 403);
@@ -294,14 +375,21 @@ class ReportController extends Controller
         $source = $request->query('asal');
         $pageRule = ['integer', 'min:1'];
 
-        if ($source === 'hasil' || $source === 'ketemu') {
-            $route = $source === 'hasil' ? 'reports.index' : 'reports.found';
+        $sourceMap = [
+            'hasil' => ['reports.index', 'Kembali ke hasil pencarian'],
+            'ketemu' => ['reports.found', 'Kembali ke Barang Ketemu'],
+            'hilang' => ['reports.dashboard.lost', 'Kembali ke Dashboard Hilang'],
+            'temuan' => ['reports.dashboard.found', 'Kembali ke Dashboard Temuan'],
+        ];
+
+        if (isset($sourceMap[$source])) {
+            [$route, $label] = $sourceMap[$source];
             $rules = [...self::filterRules(), 'page' => $pageRule];
             $query = array_intersect_key(Validator::make($request->query(), $rules)->valid(), $rules);
 
             return [
                 'url' => route($route, $query).'#laporan-'.$report->id,
-                'label' => $source === 'hasil' ? 'Kembali ke hasil pencarian' : 'Kembali ke Barang Ketemu',
+                'label' => $label,
             ];
         }
 

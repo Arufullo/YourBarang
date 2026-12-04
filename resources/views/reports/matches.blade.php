@@ -57,6 +57,19 @@
                     </a>
                     <div class="match-contact">
                         <a class="btn btn-sm btn-outline-secondary" href="{{ route('reports.messages', $candidate) }}">Hubungi pelapor</a>
+                        @if ($match['own']->completion_requested_at)
+                            <span class="small text-muted">Sudah Anda verifikasi · Menunggu pihak lain / admin</span>
+                        @else
+                            <form class="d-inline" method="post" action="{{ route('reports.complete', $match['own']) }}">
+                                @csrf
+                                <input type="hidden" name="paired_report_id" value="{{ $candidate->id }}">
+                                <input type="hidden" name="from_suggestion" value="1">
+                                <button class="btn btn-sm btn-primary" type="submit">Verifikasi Ketemu</button>
+                            </form>
+                            @if ($candidate->completion_requested_at)
+                                <span class="small text-success">Pihak lain sudah verifikasi ketemu</span>
+                            @endif
+                        @endif
                     </div>
                 </li>
             @endforeach
