@@ -139,7 +139,7 @@ def check_suggestions(browser, width, capture=False):
         order.click()
         expect(order).to_have_attribute("aria-current", "true")
         expect(panel.get_by_text("Dibandingkan lewat teks")).to_be_visible()
-        expect(page.get_by_text("Saran laporan baru")).to_be_visible()
+        expect(page.get_by_text("Saran pasangan laporan di area sama")).to_be_visible()
         fits_viewport(page)
         if capture:
             screenshot(page, f"saran-pasangan-{width}")

@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Report;
 use App\Models\User;
-use App\Notifications\ReportMatchFound;
+use App\Notifications\SuggestionMatchFound;
 use App\Services\EmbeddingModels;
 use App\Services\ReportEmbeddings;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -35,17 +35,18 @@ class MatchingTest extends TestCase
 
         $this->actingAs($lost->owner)->get(route('dashboard'))->assertOk()
             ->assertSeeInOrder([$nearest->title, $weekLater->title, $otherArea->title])
-            ->assertSee('Area sama, selisih 1 hari')->assertSee('Saran laporan baru')
+            ->assertSee('Area sama, selisih 1 hari')->assertSee('Saran pasangan laporan di area sama')
             ->assertDontSee('Temuan terlalu awal')->assertDontSee('Temuan terlalu lambat')
             ->assertDontSee('Temuan kategori lain')->assertDontSee('Temuan diarsipkan');
-        $this->assertSame(2, $lost->owner->notifications()->where('type', ReportMatchFound::class)->count());
-        $this->assertSame(1, $nearest->owner->notifications()->where('type', ReportMatchFound::class)->count());
+        $this->assertSame(2, $lost->owner->notifications()->where('type', SuggestionMatchFound::class)->count());
+        $this->assertSame(1, $nearest->owner->notifications()->where('type', SuggestionMatchFound::class)->count());
 
         $nearest->changeStatus(Report::PENDING, $nearest->user_id);
-        $this->get(route('dashboard'))->assertDontSee($nearest->title);
+        $this->get(route('dashboard'))->assertViewHas('matches', fn ($matches) => $matches
+            ->every(fn (array $match) => ! $match['report']->is($nearest)));
         $nearest->changeStatus(Report::ACTIVE, $nearest->user_id);
         $otherArea->update(['area_id' => 1]);
-        $this->assertSame(3, $lost->owner->notifications()->where('type', ReportMatchFound::class)->count());
+        $this->assertSame(3, $lost->owner->notifications()->where('type', SuggestionMatchFound::class)->count());
         $this->actingAs(User::factory()->create())->get(route('dashboard'))->assertDontSee($nearest->title);
     }
 

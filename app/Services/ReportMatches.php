@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\Report;
-use App\Notifications\ReportMatchFound;
+use App\Notifications\SuggestionMatchFound;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -70,20 +70,24 @@ class ReportMatches
                 $found = $pair->get($foundId);
                 if (! $lost || ! $found || $lost->status !== Report::ACTIVE || $found->status !== Report::ACTIVE
                     || $lost->kind !== Report::LOST || $found->kind !== Report::FOUND
+                    || $lost->user_id === $found->user_id
                     || $lost->category_id !== $found->category_id || $lost->area_id !== $found->area_id
                     || $found->occurred_on->lt($lost->occurred_on) || $found->occurred_on->gt($lost->occurred_on->copy()->addDays(7))) {
                     return;
                 }
 
-                $created = DB::table('report_match_notifications')->insertOrIgnore([
-                    'lost_report_id' => $lostId,
-                    'found_report_id' => $foundId,
-                ]);
+                $dayGap = (int) $lost->occurred_on->diffInDays($found->occurred_on, absolute: true);
 
-                if ($created) {
-                    $lost->owner->notify(new ReportMatchFound);
-                    if ($lost->user_id !== $found->user_id) {
-                        $found->owner->notify(new ReportMatchFound);
+                foreach ([[$lost, $found], [$found, $lost]] as [$own, $other]) {
+                    $created = DB::table('notified_suggestions')->insertOrIgnore([
+                        'user_id' => $own->user_id,
+                        'lost_report_id' => $lostId,
+                        'found_report_id' => $foundId,
+                        'created_at' => now(),
+                    ]);
+
+                    if ($created) {
+                        $own->owner->notify(new SuggestionMatchFound($own, $other, $dayGap));
                     }
                 }
             }, 3);
@@ -98,6 +102,7 @@ class ReportMatches
 
         return Report::query()
             ->where('status', Report::ACTIVE)
+            ->where('user_id', '!=', $report->user_id)
             ->where('kind', $lost ? Report::FOUND : Report::LOST)
             ->where('category_id', $report->category_id)
             ->where('occurred_on', '>=', $from)

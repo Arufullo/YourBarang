@@ -12,12 +12,6 @@ return new class extends Migration
             $table->index(['status', 'kind', 'category_id', 'occurred_on'], 'reports_matching_lookup');
         });
 
-        Schema::create('report_match_notifications', function (Blueprint $table): void {
-            $table->foreignId('lost_report_id')->constrained('reports')->cascadeOnDelete();
-            $table->foreignId('found_report_id')->constrained('reports')->cascadeOnDelete();
-            $table->primary(['lost_report_id', 'found_report_id'], 'report_match_notification_pk');
-        });
-
         Schema::create('report_embeddings', function (Blueprint $table): void {
             $table->foreignId('report_id')->primary()->constrained('reports')->cascadeOnDelete();
             $table->string('photo_source')->nullable();

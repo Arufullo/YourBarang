@@ -52,6 +52,17 @@
                         </div>
                         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
                     </a>
+                    <details class="dashboard-history match-contact">
+                        <summary>Hubungi pelapor</summary>
+                        <form method="post" action="{{ route('messages.store') }}">
+                            @csrf
+                            <input type="hidden" name="recipient_id" value="{{ $candidate->user_id }}">
+                            <input type="hidden" name="report_id" value="{{ $candidate->id }}">
+                            <label class="form-label" for="pesan-{{ $match['own']->id }}-{{ $candidate->id }}">Pesan tentang {{ $candidate->title }}</label>
+                            <textarea class="form-control" id="pesan-{{ $match['own']->id }}-{{ $candidate->id }}" name="body" rows="2" required maxlength="1000"></textarea>
+                            <button class="btn btn-primary mt-2" type="submit">Kirim Pesan</button>
+                        </form>
+                    </details>
                 </li>
             @endforeach
         </ul>
