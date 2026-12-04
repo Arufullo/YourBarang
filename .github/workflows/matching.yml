@@ -83,3 +83,4 @@ jobs:
             --output "$dataset/coil-20.zip"
           python tests/benchmarks/coil20.py "$dataset/coil-20.zip" "$dataset/inputs"
           python scripts/matching/evaluate_photos.py "$dataset/inputs/manifest.json"
+          python scripts/matching/evaluate_photos.py "$dataset/inputs/additional.json"

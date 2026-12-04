@@ -56,13 +56,13 @@ Jika perlu, arahkan `YOURBARANG_MODEL_PYTHON` ke executable Python yang berisi d
 
 ### Uji pencocokan
 
-Pull request menjalankan pengujian pada PHP 8.5 dan MySQL melalui GitHub Actions, termasuk alur dengan kedua model ONNX, dialog di Chromium pada 360 dan 1280 px, serta pencarian dasar dengan JavaScript dinonaktifkan. Benchmark [COIL-20](https://www.cs.columbia.edu/CAVE/software/softlib/coil-20.php) memakai 15 foto galeri, 15 foto sudut lain dari tiga barang yang terindeks, dan lima foto barang di luar galeri. Uji data kampus mengikuti prosedur di bawah.
+Pull request menjalankan pengujian pada PHP 8.5 dan MySQL melalui GitHub Actions, termasuk alur dengan kedua model ONNX, dialog di Chromium pada 360 dan 1280 px, serta pencarian dasar dengan JavaScript dinonaktifkan. Benchmark [COIL-20](https://www.cs.columbia.edu/CAVE/software/softlib/coil-20.php) memakai dua galeri. Tiap galeri berisi 15 foto dan diuji dengan lima sudut baru untuk masing-masing dari tiga objek serta lima foto dari objek di luar galeri. Uji data kampus mengikuti prosedur di bawah.
 
 - Jalankan `php artisan test --filter=MatchingTest` untuk menguji aturan saran, notifikasi, filter foto, urutan hasil, pagination, validasi, dan batas waktu 15 menit dengan vektor yang dikendalikan oleh tes.
 - Untuk uji foto PRD, siapkan minimal enam foto galeri termasuk barang sejenis yang berbeda, lima foto objek yang sama dari sudut berbeda, dan satu foto tanpa pasangan. Simpan manifest JSON dengan `gallery` berupa pemetaan ID ke nama berkas foto, serta `queries` berupa daftar objek dengan kolom `photo` dan `expected`. Isi `expected` dengan ID di galeri atau `null` untuk foto tanpa pasangan. Jalankan `python scripts/matching/evaluate_photos.py manifest.json`. Target PRD adalah minimal empat dari lima foto menampilkan laporan yang benar di lima teratas.
 - Untuk memeriksa pengaruh F13, isi judul dan deskripsi berbahasa Indonesia untuk pasangan barang sama, mirip, dan berbeda dalam kategori yang sama. Sertakan laporan tanpa foto. Bandingkan posisi kandidat benar pada **Area & waktu** dan **Kemiripan**, lalu catat berapa yang muncul di lima teratas dan berapa yang terlewat.
 
-Ambang awal foto `0.55` dapat diubah dengan `YOURBARANG_PHOTO_THRESHOLD` setelah evaluasi data kampus. Peringkat kemiripan hanya mengubah urutan Saran. Notifikasi mengikuti B9, yaitu pasangan baru di area yang sama.
+Ambang foto `0.58` dipilih berdasarkan benchmark dan dapat diubah dengan `YOURBARANG_PHOTO_THRESHOLD` setelah evaluasi data kampus. Peringkat kemiripan hanya mengubah urutan Saran. Notifikasi mengikuti B9, yaitu pasangan baru di area yang sama.
 
 ## Pengujian
 

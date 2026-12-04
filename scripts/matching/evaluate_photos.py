@@ -1,6 +1,7 @@
 """Measure photo retrieval on a labelled gallery and separate query photographs."""
 
 import argparse
+from collections import Counter
 import json
 from pathlib import Path
 
@@ -25,6 +26,8 @@ def evaluate(manifest, encoder, threshold):
     ids = list(gallery)
     vectors = np.array([encoder.encode(root / gallery[key])["vector"] for key in ids])
     hits = misses = false_matches = 0
+    object_totals = Counter(query["expected"] for query in positives)
+    object_hits = Counter()
 
     for query in queries:
         expected = query["expected"]
@@ -37,7 +40,9 @@ def evaluate(manifest, encoder, threshold):
         if expected is None:
             false_matches += bool(accepted)
         else:
-            hits += rank is not None and rank <= 5
+            if rank is not None and rank <= 5:
+                hits += 1
+                object_hits[expected] += 1
             misses += rank is None
         expected_score = f"{dict(ranked)[expected]:.3f}" if expected is not None else "—"
         print(
@@ -47,13 +52,17 @@ def evaluate(manifest, encoder, threshold):
 
     print(f'Top 5: {hits}/{len(positives)} · pasangan di luar ambang: {misses}/{len(positives)}')
     print(f'Pencarian tanpa pasangan yang memunculkan hasil: {false_matches}/{len(negatives)}')
-    return hits / len(positives) >= 0.80
+    for key, total in object_totals.items():
+        print(f'Objek {key}, Top 5: {object_hits[key]}/{total}')
+    return hits / len(positives) >= 0.80 and all(
+        object_hits[key] / total >= 0.80 for key, total in object_totals.items() if total >= 5
+    )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--models", type=Path, default=Path("storage/app/private/matching-models"))
-    parser.add_argument("--threshold", type=float, default=0.55)
+    parser.add_argument("--threshold", type=float, default=0.58)
     args = parser.parse_args()
     raise SystemExit(0 if evaluate(args.manifest, PhotoEncoder(args.models), args.threshold) else 1)

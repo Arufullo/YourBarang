@@ -7,20 +7,28 @@ from zipfile import ZipFile
 
 archive, destination = map(Path, sys.argv[1:])
 destination.mkdir(parents=True, exist_ok=True)
-gallery = {str(number): f"obj{number}__0.png" for number in range(1, 16)}
-queries = [
-    {"photo": f"obj{number}__{angle}.png", "expected": str(number)}
-    for number in (2, 7, 12)
-    for angle in (5, 12, 21, 33, 55)
-]
-queries += [{"photo": f"obj{number}__12.png", "expected": None} for number in range(16, 21)]
+groups = {
+    "manifest": ((1, 16), (2, 7, 12), (5, 12, 21, 33, 55), (16, 17, 18, 19, 20), 12),
+    "additional": ((4, 19), (5, 10, 15), (8, 17, 26, 39, 61), (1, 2, 3, 19, 20), 23),
+}
 
 with ZipFile(archive) as source:
     paths = {Path(name).name: name for name in source.namelist() if name.endswith(".png")}
-    for name in {*gallery.values(), *(query["photo"] for query in queries)}:
-        (destination / name).write_bytes(source.read(paths[name]))
+    for name, (gallery_range, targets, views, absent, negative_view) in groups.items():
+        gallery = {str(number): f"obj{number}__0.png" for number in range(*gallery_range)}
+        queries = [
+            {"photo": f"obj{number}__{view}.png", "expected": str(number)}
+            for number in targets
+            for view in views
+        ]
+        queries += [
+            {"photo": f"obj{number}__{negative_view}.png", "expected": None}
+            for number in absent
+        ]
 
-(destination / "manifest.json").write_text(
-    json.dumps({"gallery": gallery, "queries": queries}, indent=2),
-    encoding="utf-8",
-)
+        for photo in {*gallery.values(), *(query["photo"] for query in queries)}:
+            (destination / photo).write_bytes(source.read(paths[photo]))
+        (destination / f"{name}.json").write_text(
+            json.dumps({"gallery": gallery, "queries": queries}, indent=2),
+            encoding="utf-8",
+        )
