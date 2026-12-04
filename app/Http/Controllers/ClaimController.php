@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Claim;
+use App\Models\Message;
 use App\Models\Report;
 use App\Models\User;
 use App\Notifications\ClaimUpdate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -24,7 +26,7 @@ class ClaimController extends Controller
 
         return view('claims.create', [
             'report' => $report,
-            'lostReports' => $request->user()->reports()->where('kind', Report::LOST)->where('status', Report::ACTIVE)->latest('id')->get(),
+            'lostReports' => $request->user()->reports()->visible()->where('kind', Report::LOST)->where('status', Report::ACTIVE)->latest('id')->get(),
         ]);
     }
 
@@ -35,15 +37,22 @@ class ClaimController extends Controller
         $data = $request->validate([
             'evidence' => ['required', 'string', 'min:10', 'max:600'],
             'attachment' => ['nullable', 'image', 'mimetypes:image/jpeg,image/png,image/webp', 'max:5120'],
-            'lost_report_id' => ['nullable', 'integer', Rule::exists('reports', 'id')->where('user_id', $user->id)->where('kind', Report::LOST)->where('status', Report::ACTIVE)],
+            'lost_report_id' => ['nullable', 'integer', Rule::exists('reports', 'id')->where('user_id', $user->id)->where('kind', Report::LOST)->where('status', Report::ACTIVE)->whereNull('hidden_at')],
         ]);
         $data['attachment'] = $request->file('attachment')?->store('claims', 'local');
         abort_if($data['attachment'] === false, 500, 'Lampiran gagal disimpan.');
 
         try {
             $claim = DB::transaction(function () use ($report, $user, $data): Claim {
-                $report = Report::lockForUpdate()->findOrFail($report->id);
+                $reports = Report::whereKey(array_filter([$report->id, $data['lost_report_id'] ?? null]))
+                    ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+                $report = $reports->get($report->id);
                 $this->ensureClaimable($report, $user);
+                if (isset($data['lost_report_id'])) {
+                    $lost = $reports->get($data['lost_report_id']);
+                    abort_unless($lost?->isVisible() && $lost->status === Report::ACTIVE
+                        && $lost->kind === Report::LOST && $lost->user_id === $user->id, 409);
+                }
                 abort_if(Claim::whereBelongsTo($report, 'foundReport')->where('claimant_id', $user->id)->where('status', Claim::PENDING)->exists(), 409, 'Anda sudah mengajukan klaim untuk barang ini.');
 
                 $claim = new Claim($data + ['claimant_id' => $user->id]);
@@ -64,11 +73,25 @@ class ClaimController extends Controller
         return to_route('claims.show', $claim)->with('notice', 'Klaim dikirim ke penemu.');
     }
 
-    public function show(Claim $claim): View
+    public function show(Request $request, Claim $claim): View|Response
     {
         Gate::authorize('view-claim', $claim);
 
-        return view('claims.show', ['claim' => $claim->load('foundReport', 'lostReport', 'handovers')]);
+        $claim->load('foundReport.owner', 'claimant');
+        $user = $request->user();
+        $peer = $claim->finderIs($user) ? $claim->claimant : $claim->foundReport->owner;
+        $messages = Message::between($user->id, $peer->id)->where('claim_id', $claim->id)
+            ->with('sender')->latest('id')->paginate(20, pageName: 'pesan')->fragment('percakapan');
+
+        if ($request->header('X-Chat-Timeline') === '1') {
+            return response()->view('messages.timeline', compact('messages'), headers: ['Cache-Control' => 'private, no-store']);
+        }
+
+        return view('claims.show', [
+            'claim' => $claim->load('lostReport', 'handovers'),
+            'peer' => $peer,
+            'messages' => $messages,
+        ]);
     }
 
     public function attachment(Claim $claim): StreamedResponse
@@ -118,7 +141,7 @@ class ClaimController extends Controller
 
     private function ensureClaimable(Report $report, User $user): void
     {
-        abort_unless($report->kind === Report::FOUND && $report->status === Report::ACTIVE, 404);
+        abort_unless($report->isVisible() && $report->kind === Report::FOUND && $report->status === Report::ACTIVE, 404);
         abort_if($report->user_id === $user->id, 403);
     }
 }

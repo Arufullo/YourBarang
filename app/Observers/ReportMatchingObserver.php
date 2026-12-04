@@ -12,10 +12,10 @@ class ReportMatchingObserver
 {
     public function saved(Report $report): void
     {
-        $matchChanged = $report->status === Report::ACTIVE && ($report->wasRecentlyCreated
-            || $report->wasChanged(['status', 'kind', 'category_id', 'area_id', 'occurred_on']));
+        $matchChanged = $report->isVisible() && $report->status === Report::ACTIVE && ($report->wasRecentlyCreated
+            || $report->wasChanged(['status', 'kind', 'category_id', 'area_id', 'occurred_on', 'hidden_at']));
         $embeddingChanged = $report->isVisible() && ($report->wasRecentlyCreated
-            || $report->wasChanged(['photo', 'title', 'description'])
+            || $report->wasChanged(['photo', 'title', 'description', 'hidden_at'])
             || ($report->wasChanged('status') && ! in_array($report->getOriginal('status'), Report::PUBLIC, true)));
 
         if (! $matchChanged && ! $embeddingChanged) {

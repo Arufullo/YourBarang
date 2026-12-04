@@ -11,6 +11,7 @@
         <div class="dashboard-account-actions">
             @can('archive-reports')
                 <a class="btn btn-outline-secondary" href="{{ route('admin.reports.index') }}">Kelola Barang Ketemu</a>
+                <a class="btn btn-outline-secondary" href="{{ route('admin.moderation.index') }}">Moderasi Forum</a>
             @endcan
             <form method="post" action="{{ route('logout') }}">
                 @csrf
@@ -23,8 +24,8 @@
         <a href="#saran">Saran</a>
         <a href="#my-reports">Laporan</a>
         <a href="#my-claims">Klaim</a>
-        <a href="#pesan">Pesan</a>
-        <a href="#notifications">Notifikasi</a>
+        <a href="#pesan" aria-label="Pesan">Pesan <span class="visually-hidden">(<span data-inbox-total>{{ $messages->total() }}</span>)</span><span data-inbox-message-badge class="badge text-bg-danger" @if ($unreadMessagesCount === 0) hidden @endif>{{ $unreadMessagesCount }} baru</span></a>
+        <a href="#notifications" aria-label="Notifikasi">Notifikasi <span data-inbox-notification-badge class="badge text-bg-danger" @if ($unreadNotificationsCount === 0) hidden @endif>{{ $unreadNotificationsCount }} baru</span></a>
     </nav>
 
     @include('reports.matches')
@@ -39,11 +40,7 @@
                 @forelse ($reports as $report)
                     <article class="border-bottom pb-3 mb-3">
                         <h3 class="mb-2">
-                            @if ($report->isVisible())
-                                <a href="{{ route('reports.show', $report) }}">{{ $report->title }}</a>
-                            @else
-                                {{ $report->title }}
-                            @endif
+                            <a href="{{ route('reports.show', $report) }}">{{ $report->title }}</a>
                         </h3>
                         <div class="label-row">
                             <span @class(['kind-label', 'lost' => $report->kind === App\Models\Report::LOST])>{{ $report->kind }}</span>
@@ -89,125 +86,10 @@
                 {{ $claims->withQueryString()->links() }}
             </div>
 
-            <div class="panel mt-4">
-                <div class="section-heading mb-3">
-                    <h2 id="pesan" tabindex="-1">Pesan</h2>
-                    <span class="small text-muted">
-                        {{ $messages->total() }} pesan
-                        @if ($unreadMessagesCount > 0)
-                            · {{ $unreadMessagesCount }} baru
-                        @endif
-                    </span>
-                </div>
-                @forelse ($messages as $message)
-                    @php
-                        $isIncoming = $message->recipient_id === auth()->id();
-                        $peer = $isIncoming ? $message->sender : $message->recipient;
-                    @endphp
-                    <article class="border-bottom pb-3 mb-3">
-                        <div class="section-heading mb-1">
-                            <h3 class="mb-0">
-                                {{ $isIncoming ? 'Dari' : 'Kepada' }} {{ $peer->name }}
-                                @if ($isIncoming && $message->read_at === null)
-                                    <span class="badge text-bg-danger ms-1">Baru</span>
-                                @endif
-                            </h3>
-                            <small class="text-muted"><x-wib-time :date="$message->created_at" /></small>
-                        </div>
-                        @if ($message->report)
-                            <p class="small text-muted mb-1">
-                                Terkait laporan:
-                                @if ($message->report->isVisible())
-                                    <a href="{{ route('reports.show', $message->report) }}">{{ $message->report->title }}</a>
-                                @else
-                                    {{ $message->report->title }}
-                                @endif
-                            </p>
-                        @elseif ($message->claim)
-                            <p class="small text-muted mb-1">
-                                Terkait klaim: <a href="{{ route('claims.show', $message->claim) }}">{{ $message->claim->foundReport->title }}</a>
-                            </p>
-                        @endif
-                        <p class="mb-2">{{ $message->body }}</p>
-                        <div class="d-flex flex-wrap align-items-center gap-2">
-                            @if ($isIncoming && $message->read_at === null)
-                                <form method="post" action="{{ route('messages.read', $message) }}">
-                                    @csrf
-                                    @method('PATCH')
-                                    <button class="btn btn-sm btn-outline-secondary">Tandai dibaca</button>
-                                </form>
-                            @elseif ($isIncoming && $message->read_at !== null)
-                                <small class="text-muted">Dibaca <x-wib-time :date="$message->read_at" /></small>
-                            @endif
-                            <details class="dashboard-history">
-                                <summary class="small">Balas</summary>
-                                <form method="post" action="{{ route('messages.store') }}" class="mt-2">
-                                    @csrf
-                                    <input type="hidden" name="recipient_id" value="{{ $peer->id }}">
-                                    @if ($message->report_id)
-                                        <input type="hidden" name="report_id" value="{{ $message->report_id }}">
-                                    @endif
-                                    @if ($message->claim_id)
-                                        <input type="hidden" name="claim_id" value="{{ $message->claim_id }}">
-                                    @endif
-                                    <textarea class="form-control form-control-sm" name="body" aria-label="Tulis balasan" rows="2" required maxlength="1000" placeholder="Tulis balasan..."></textarea>
-                                    <button class="btn btn-sm btn-primary mt-2">Kirim Pesan</button>
-                                </form>
-                            </details>
-                        </div>
-                    </article>
-                @empty
-                    <p class="text-muted mb-0">Belum ada pesan privat.</p>
-                @endforelse
-                {{ $messages->withQueryString()->links() }}
-            </div>
+            @include('messages.activity')
         </section>
         <section class="col-lg-5" aria-labelledby="notifications">
-            <div class="panel">
-                <div class="section-heading mb-3">
-                    <h2 id="notifications" tabindex="-1">Notifikasi</h2>
-                    @if ($unreadNotificationsCount > 0)
-                        <form method="post" action="{{ route('notifications.readAll') }}">
-                            @csrf
-                            <button class="btn btn-sm btn-outline-secondary">Tandai semua dibaca</button>
-                        </form>
-                    @endif
-                </div>
-                @forelse ($notifications as $notification)
-                    @php
-                        $data = $notification->data;
-                        $targetUrl = $notification->type === App\Notifications\ReportMatchFound::class ? '#saran' : ($data['url']
-                            ?? (isset($data['claim_id']) ? route('claims.show', $data['claim_id'])
-                            : (isset($data['report_id']) ? route('reports.show', $data['report_id']) : '#notifications')));
-                    @endphp
-                    <article class="border-bottom mb-3 pb-3">
-                        <div class="section-heading mb-1">
-                            <h3 class="mb-0">
-                                <a href="{{ $targetUrl }}">{{ $data['title'] }}</a>
-                                @if ($notification->read_at === null)
-                                    <span class="badge text-bg-danger ms-1">Baru</span>
-                                @endif
-                            </h3>
-                        </div>
-                        <p class="mb-1">{{ $data['message'] }}</p>
-                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                            <small class="text-muted"><x-wib-time :date="$notification->created_at" /></small>
-                            @if ($notification->read_at === null)
-                                <form method="post" action="{{ route('notifications.read', $notification->id) }}">
-                                    @csrf
-                                    @method('PATCH')
-                                    <button class="btn btn-sm btn-outline-secondary">Tandai dibaca</button>
-                                </form>
-                            @else
-                                <small class="text-muted">Dibaca <x-wib-time :date="$notification->read_at" /></small>
-                            @endif
-                        </div>
-                    </article>
-                @empty
-                    <p class="text-muted mb-0">Belum ada notifikasi.</p>
-                @endforelse
-                {{ $notifications->withQueryString()->links() }}
-            </div>
+            @include('messages.notifications')
         </section>
     </div>
 @endsection

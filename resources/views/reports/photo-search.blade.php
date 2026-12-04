@@ -22,7 +22,7 @@
                     <span id="search-photo-label">Pilih Foto</span>
                 </label>
                 <input class="form-control" type="file" id="search-photo" name="search_photo" accept="image/jpeg,image/png,image/webp"
-                    aria-describedby="search-photo-help search-photo-field-error" required>
+                    aria-describedby="search-photo-help search-photo-field-error search-photo-error" required>
             </div>
             <p class="field-error" id="search-photo-field-error" role="alert" hidden></p>
         </div>

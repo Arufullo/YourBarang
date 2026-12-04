@@ -168,7 +168,10 @@ def check_suggestions(browser, width, capture=False):
         expect(page.get_by_role("heading", name="Pesan", exact=True)).to_be_focused()
         navigation.get_by_role("link", name="Laporan", exact=True).click()
         expect(reports).to_be_focused()
-        print(f"Suggestions, ordering and section navigation passed at {width}px.")
+        panel.get_by_role("link", name="Hubungi pelapor").first.click()
+        expect(page.get_by_role("heading", name="Pesan Privat")).to_be_visible()
+        expect(page.locator("[data-live-chat]")).to_be_visible()
+        print(f"Suggestions, section navigation and live chat entry passed at {width}px.")
 
 
 def check_no_javascript(browser):

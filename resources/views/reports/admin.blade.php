@@ -5,6 +5,7 @@
 @section('content')
     <a class="back-link" href="{{ route('dashboard') }}">← Kembali ke Dashboard</a>
     <h1 class="mb-4">Kelola Barang Ketemu</h1>
+    <a class="btn btn-outline-secondary mb-3" href="{{ route('admin.moderation.index') }}">Moderasi Forum</a>
 
     <section class="row g-3 mb-4" aria-label="Statistik forum">
         <div class="col-6 col-md-3">

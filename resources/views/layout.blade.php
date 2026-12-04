@@ -9,7 +9,6 @@
     <link rel="stylesheet" href="{{ asset('assets/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/styles.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/yourbarang.css') }}">
-    @stack('scripts')
 </head>
 <body>
     <a class="skip-link" href="#main">Lewati ke konten</a>
@@ -19,7 +18,18 @@
             <div class="header-actions">
                 <a href="{{ route('reports.found') }}" @if (request()->routeIs('reports.found')) aria-current="page" @endif>Barang Ketemu</a>
                 @auth
-                    <a href="{{ route('dashboard') }}" @if (request()->routeIs('dashboard')) aria-current="page" @endif>Dashboard</a>
+                    @php($notificationCount = $unreadNotificationsCount ?? auth()->user()->unreadNotifications()->count())
+                    <div class="header-activity">
+                        <a href="{{ route('dashboard') }}" @if (request()->routeIs('dashboard')) aria-current="page" @endif>Aktivitas Saya</a>
+                        <a class="icon-button header-bell" href="{{ route('dashboard').'#notifications' }}"
+                           data-notification-bell="{{ route('notifications.unreadCount') }}"
+                           aria-label="{{ $notificationCount ? "Notifikasi, $notificationCount belum dibaca" : 'Notifikasi' }}"
+                           title="Notifikasi">
+                            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg>
+                            <span class="header-bell-badge" data-notification-indicator aria-hidden="true" @if (! $notificationCount) hidden @endif></span>
+                        </a>
+                        <span class="visually-hidden" role="status" data-notification-announcement></span>
+                    </div>
                 @else
                     <a href="{{ route('login') }}">Masuk</a>
                 @endauth
@@ -46,5 +56,9 @@
         <span>YourBarang</span>
         <span>Forum barang hilang dan temuan kampus</span>
     </footer>
+    @auth
+        <script src="{{ asset('assets/live-chat.js') }}" defer></script>
+    @endauth
+    @stack('scripts')
 </body>
 </html>

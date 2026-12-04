@@ -29,7 +29,7 @@ class MessageReceived extends Notification
             'claim_id' => $this->message->claim_id,
             'title' => 'Pesan baru dari '.$this->senderName,
             'message' => Str::limit($this->message->body, 120),
-            'url' => route('dashboard').'#pesan',
+            'url' => route('messages.open', $this->message),
         ];
     }
 }

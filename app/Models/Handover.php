@@ -2,12 +2,23 @@
 
 namespace App\Models;
 
+use Database\Factories\HandoverFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable(['proposer_id', 'scheduled_at', 'location'])]
 class Handover extends Model
 {
+    /** @use HasFactory<HandoverFactory> */
+    use HasFactory;
+
+    public function claim(): BelongsTo
+    {
+        return $this->belongsTo(Claim::class);
+    }
+
     protected function casts(): array
     {
         return [
