@@ -4,7 +4,35 @@
 
 @section('content')
     <a class="back-link" href="{{ route('dashboard') }}">← Kembali ke Dashboard</a>
-    <h1>Kelola Barang Ketemu</h1>
+    <h1 class="mb-4">Kelola Barang Ketemu</h1>
+
+    <section class="row g-3 mb-4" aria-label="Statistik forum">
+        <div class="col-6 col-md-3">
+            <div class="panel h-100">
+                <div class="small text-muted">Laporan Aktif</div>
+                <div class="fs-3 fw-semibold">{{ $stats['active_reports'] }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="panel h-100">
+                <div class="small text-muted">Laporan Selesai</div>
+                <div class="fs-3 fw-semibold">{{ $stats['completed_reports'] }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="panel h-100">
+                <div class="small text-muted">Klaim</div>
+                <div class="fs-3 fw-semibold">{{ $stats['claims'] }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="panel h-100">
+                <div class="small text-muted">Pengaduan</div>
+                <div class="fs-3 fw-semibold">{{ $stats['complaints'] }}</div>
+            </div>
+        </div>
+    </section>
+
     @forelse ($reports as $report)
         <article class="panel mb-3">
             <div class="section-heading">

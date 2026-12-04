@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Area;
 use App\Models\Category;
 use App\Models\Claim;
+use App\Models\Message;
 use App\Models\Report;
+use App\Services\ReportSuggestionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -120,10 +122,12 @@ class ReportController extends Controller
             throw $exception;
         }
 
+        app(ReportSuggestionService::class)->notifySameAreaMatches($report);
+
         return to_route('reports.show', $report)->with('notice', 'Laporan diterbitkan.');
     }
 
-    public function dashboard(Request $request): View
+    public function dashboard(Request $request, ReportSuggestionService $suggestionService): View
     {
         $user = $request->user();
 
@@ -132,7 +136,13 @@ class ReportController extends Controller
             'claims' => Claim::with('foundReport', 'latestHandover')
                 ->where(fn ($query) => $query->where('claimant_id', $user->id)->orWhereHas('foundReport', fn ($report) => $report->where('user_id', $user->id)))
                 ->latest('id')->paginate(10, pageName: 'klaim'),
+            'messages' => Message::with(['sender', 'recipient', 'report', 'claim.foundReport'])
+                ->where(fn ($query) => $query->where('sender_id', $user->id)->orWhere('recipient_id', $user->id))
+                ->latest('id')->paginate(10, pageName: 'pesan'),
+            'unreadMessagesCount' => Message::where('recipient_id', $user->id)->whereNull('read_at')->count(),
+            'suggestions' => $suggestionService->suggestionsForUser($user),
             'notifications' => $user->notifications()->paginate(10, pageName: 'notifikasi'),
+            'unreadNotificationsCount' => $user->unreadNotifications()->count(),
         ]);
     }
 
