@@ -138,7 +138,7 @@
     <div class="report-grid report-results-grid">
         @forelse ($reports as $report)
             <a class="report-card" href="{{ route('reports.show', $report) }}">
-                <x-report-photo :report="$report" />
+                <x-report-photo :report="$report" :priority="$loop->index < 2" />
                 <div class="card-body">
                     <div class="report-card-labels">
                         <span @class(['kind-label', 'lost' => $report->kind === App\Models\Report::LOST])>{{ $report->kind }}</span>

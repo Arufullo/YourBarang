@@ -18,6 +18,10 @@ def fits_viewport(page):
 def screenshot(page, name):
     if SCREENSHOTS:
         SCREENSHOTS.mkdir(parents=True, exist_ok=True)
+        page.wait_for_function("""() => [...document.querySelectorAll('.photo-frame img')].every(image => {
+            const box = image.getBoundingClientRect();
+            return box.top >= window.innerHeight || box.bottom <= 0 || (image.complete && image.naturalWidth > 0);
+        })""")
         page.screenshot(path=SCREENSHOTS / f"{name}.png", animations="disabled")
 
 

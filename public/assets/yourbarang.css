@@ -656,6 +656,14 @@
         font-size: .8125rem;
     }
 
+    .report-search-tools > .report-text-submit {
+        flex-grow: .85;
+    }
+
+    .report-search-tools > .photo-search-trigger {
+        flex-grow: 1.15;
+    }
+
     .photo-clear-form > .btn {
         width: 100%;
     }

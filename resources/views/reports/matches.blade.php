@@ -26,7 +26,7 @@
                 @endphp
                 <li>
                     <a class="match-item" href="{{ route('reports.show', $candidate) }}">
-                        <x-report-photo :report="$candidate" />
+                        <x-report-photo :report="$candidate" :priority="$loop->first" />
                         <div class="match-item-body">
                             <div class="match-candidate">
                                 <span @class(['kind-label', 'lost' => $candidate->kind === App\Models\Report::LOST])>{{ $candidate->kind }}</span>
