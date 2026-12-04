@@ -133,7 +133,7 @@ def check_suggestions(browser, width, capture=False):
         panel = page.get_by_role("region", name="Saran Pasangan")
         reports = page.get_by_role("heading", name="Laporan Saya")
         assert panel.bounding_box()["y"] < reports.bounding_box()["y"], "Suggestions should be reachable before the report list"
-        expect(panel.get_by_text("Botol biru temuan")).to_be_visible()
+        expect(panel.get_by_role("heading", name="Botol biru temuan", exact=True)).to_be_visible()
         expect(panel.get_by_text("Area sama, selisih 1 hari", exact=False)).to_be_visible()
         order = panel.get_by_role("link", name="Kemiripan")
         order.click()
@@ -152,6 +152,8 @@ def check_suggestions(browser, width, capture=False):
             page, panel.locator(".match-item").first, "Botol biru temuan", "Kembali ke saran pasangan",
         )
         expect(order).to_have_attribute("aria-current", "true")
+        navigation.get_by_role("link", name="Pesan", exact=True).click()
+        expect(page.get_by_role("heading", name="Pesan", exact=True)).to_be_focused()
         navigation.get_by_role("link", name="Laporan", exact=True).click()
         expect(reports).to_be_focused()
         print(f"Suggestions, ordering and section navigation passed at {width}px.")
