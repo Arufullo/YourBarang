@@ -329,7 +329,10 @@ def check_lens_gesture(browser):
         expect(explore).to_have_attribute("aria-current", "page")
 
         touch("touchStart", start)
+        touch("touchMove", start + (end - start) * .46)
+        expect(tabs).to_have_attribute("data-lens-dragging", "")
         touch("touchMove", end)
+        page.wait_for_function("Number(document.querySelector('.mobile-tabs').style.getPropertyValue('--tab-preview')) > .8")
         touch("touchEnd")
         expect(page.get_by_role("heading", name="Barang Ketemu", exact=True)).to_be_visible()
         expect(found).to_have_attribute("aria-current", "page")

@@ -110,7 +110,10 @@ if (tabs) {
 
     function finishDrag(event, commit) {
         if (gesture?.id !== event.pointerId) return;
-        const { position, dragging } = gesture;
+        const { dragging, x, tabWidth } = gesture;
+        const position = commit && dragging
+            ? Math.max(0, Math.min(links.length - 1, pageTab + (event.clientX - x) / tabWidth))
+            : gesture.position;
         gesture = undefined;
         cancelAnimationFrame(dragFrame);
         dragFrame = 0;
