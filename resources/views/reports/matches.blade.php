@@ -1,40 +1,62 @@
 <section class="panel match-panel" id="saran" aria-labelledby="match-heading" tabindex="-1">
-    <div class="section-heading">
-        <h2 class="mb-2" id="match-heading">Saran Pasangan</h2>
+    <header class="match-panel-header">
+        <div class="match-panel-title">
+            <h2 id="match-heading">Saran Pasangan</h2>
+            @if ($matches->total())
+                <span>{{ $matches->total() }} saran</span>
+            @endif
+        </div>
         @if ($matches->total())
-            <span class="small text-muted">{{ $matches->total() }} saran</span>
+            <nav class="match-order" aria-label="Urutan saran">
+                <a @unless ($matchesBySimilarity) aria-current="true" @endunless
+                    href="{{ route('dashboard', request()->except('saran', 'urutan_saran')) }}#saran">Area &amp; waktu</a>
+                <a @if ($matchesBySimilarity) aria-current="true" @endif
+                    href="{{ route('dashboard', [...request()->except('saran'), 'urutan_saran' => 'kemiripan']) }}#saran">Kemiripan</a>
+            </nav>
         @endif
-    </div>
-    @if ($matches->total())
-        <nav class="match-order" aria-label="Urutan saran">
-            <a class="btn btn-outline-secondary" @unless ($matchesBySimilarity) aria-current="true" @endunless
-                href="{{ route('dashboard', request()->except('saran', 'urutan_saran')) }}#saran">Area &amp; waktu</a>
-            <a class="btn btn-outline-secondary" @if ($matchesBySimilarity) aria-current="true" @endif
-                href="{{ route('dashboard', [...request()->except('saran'), 'urutan_saran' => 'kemiripan']) }}#saran">Kemiripan</a>
-        </nav>
-    @endif
+    </header>
 
-    @forelse ($matches as $match)
-        @php
-            $candidate = $match['report'];
-            $reason = $match['same_area'] ? 'Area sama' : 'Area berbeda';
-            $when = $match['day_gap'] ? 'selisih '.$match['day_gap'].' hari' : 'tanggal sama';
-        @endphp
-        <a class="activity-item match-item" href="{{ route('reports.show', $candidate) }}">
-            <x-report-photo :report="$candidate" />
-            <div class="activity-text">
-                <span @class(['kind-label', 'lost' => $candidate->kind === App\Models\Report::LOST])>{{ $candidate->kind }}</span>
-                <h3 class="mt-1 mb-0">{{ $candidate->title }}</h3>
-                <p>Untuk {{ $match['own']->title }}</p>
-                <p>{{ $reason }}, {{ $when }} · {{ $candidate->area->name }}</p>
-                @if ($match['similarity'])
-                    <p>{{ $match['similarity']['photo_compared'] ? 'Dibandingkan lewat foto dan teks' : 'Dibandingkan lewat teks' }}</p>
-                @endif
-            </div>
-        </a>
-    @empty
-        <p class="text-muted mb-0">Belum ada laporan yang cocok dengan laporan aktif Anda.</p>
-    @endforelse
+    @if ($matches->count())
+        <ul class="match-list">
+            @foreach ($matches as $match)
+                @php
+                    $candidate = $match['report'];
+                    $reason = $match['same_area'] ? 'Area sama' : 'Area berbeda';
+                    $when = $match['day_gap'] ? 'selisih '.$match['day_gap'].' hari' : 'tanggal sama';
+                @endphp
+                <li>
+                    <a class="match-item" href="{{ route('reports.show', $candidate) }}">
+                        <x-report-photo :report="$candidate" />
+                        <div class="match-item-body">
+                            <span @class(['kind-label', 'lost' => $candidate->kind === App\Models\Report::LOST])>{{ $candidate->kind }}</span>
+                            <h3>{{ $candidate->title }}</h3>
+                            <p>Untuk <strong>{{ $match['own']->title }}</strong></p>
+                            <p>{{ $reason }}, {{ $when }} · {{ $candidate->area->name }}</p>
+                            @if ($match['similarity'])
+                                <p>{{ $match['similarity']['photo_compared'] ? 'Dibandingkan lewat foto dan teks' : 'Dibandingkan lewat teks' }}</p>
+                            @endif
+                        </div>
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                    </a>
+                </li>
+            @endforeach
+        </ul>
+    @elseif ($matches->total())
+        <div class="match-empty">
+            <p>Tidak ada saran di halaman ini.</p>
+            <a class="btn btn-outline-secondary" href="{{ route('dashboard', request()->except('saran')) }}#saran">Kembali ke saran pertama</a>
+        </div>
+    @else
+        <div class="match-empty">
+            @if ($reports->total())
+                <p>Belum ada laporan yang cocok dengan laporan aktif Anda.</p>
+                <a class="btn btn-outline-secondary" href="{{ route('reports.index') }}">Jelajahi laporan</a>
+            @else
+                <p>Buat laporan untuk mulai menerima saran pasangan.</p>
+                <a class="btn btn-outline-secondary" href="{{ route('reports.create') }}">Buat laporan</a>
+            @endif
+        </div>
+    @endif
     @if ($matches->hasPages())
         <div class="mt-3">{{ $matches->links() }}</div>
     @endif

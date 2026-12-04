@@ -3,13 +3,12 @@
 @section('title', 'Aktivitas Saya')
 
 @section('content')
-    <div class="section-heading mb-4">
+    <header class="page-intro dashboard-intro">
         <div>
-            <h1 class="mb-1">Aktivitas Saya</h1>
-            <p class="text-muted mb-0">{{ auth()->user()->name }}</p>
+            <h1>Aktivitas Saya</h1>
+            <p>{{ auth()->user()->name }}</p>
         </div>
-        <div class="d-flex flex-wrap gap-2">
-            <a class="btn btn-outline-secondary" href="#saran">Saran</a>
+        <div class="dashboard-account-actions">
             @can('archive-reports')
                 <a class="btn btn-outline-secondary" href="{{ route('admin.reports.index') }}">Kelola Barang Ketemu</a>
             @endcan
@@ -18,13 +17,22 @@
                 <button class="btn btn-outline-secondary">Keluar</button>
             </form>
         </div>
-    </div>
+    </header>
 
-    <div class="row g-4">
+    <nav class="dashboard-jumps" aria-label="Bagian Aktivitas Saya">
+        <a href="#saran">Saran</a>
+        <a href="#my-reports">Laporan</a>
+        <a href="#my-claims">Klaim</a>
+        <a href="#notifications">Notifikasi</a>
+    </nav>
+
+    @include('reports.matches')
+
+    <div class="row g-4 dashboard-remainder">
         <section class="col-lg-7" aria-labelledby="my-reports">
             <div class="panel">
                 <div class="section-heading">
-                    <h2 id="my-reports">Laporan Saya</h2>
+                    <h2 id="my-reports" tabindex="-1">Laporan Saya</h2>
                     <span class="small text-muted">{{ $reports->total() }} laporan</span>
                 </div>
                 @forelse ($reports as $report)
@@ -60,7 +68,7 @@
                 {{ $reports->withQueryString()->links() }}
             </div>
             <div class="panel mt-4">
-                <h2>Klaim dan Pengambilan</h2>
+                <h2 id="my-claims" tabindex="-1">Klaim dan Pengambilan</h2>
                 @forelse ($claims as $claim)
                     <div class="activity-item">
                         <div class="activity-text">
@@ -81,9 +89,8 @@
             </div>
         </section>
         <section class="col-lg-5" aria-labelledby="notifications">
-            @include('reports.matches')
-            <div class="panel mt-4">
-                <h2 id="notifications">Notifikasi</h2>
+            <div class="panel">
+                <h2 id="notifications" tabindex="-1">Notifikasi</h2>
                 @forelse ($notifications as $notification)
                     <article class="border-bottom mb-3 pb-3">
                         <h3>

@@ -59,20 +59,26 @@ jobs:
         env:
           YOURBARANG_TEST_REAL_MODELS: '1'
         run: vendor/bin/phpunit --filter MatchingModelTest
-      - name: Check search and suggestions in Chromium at mobile and desktop widths
+      - name: Check search and suggestions in Chromium and WebKit
         env:
           APP_URL: http://127.0.0.1:8017
           DB_DATABASE: yourbarang_testing
         run: |
           python -m pip install playwright==1.57.0
-          python -m playwright install --with-deps chromium
+          python -m playwright install --with-deps chromium webkit
           php artisan migrate --force
           php tests/browser/prepare.php
           php artisan serve --host=127.0.0.1 --port=8017 --no-reload > /tmp/yourbarang-browser.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --silent --show-error --fail --retry 15 --retry-connrefused --retry-delay 1 "$APP_URL/up"
-          python tests/browser/matching.py "$APP_URL" || { cat /tmp/yourbarang-browser.log; exit 1; }
+          python tests/browser/matching.py "$APP_URL" "$RUNNER_TEMP/yourbarang-ux" || { cat /tmp/yourbarang-browser.log; exit 1; }
+      - name: Save responsive screenshots
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: yourbarang-ux
+          path: ${{ runner.temp }}/yourbarang-ux
+          retention-days: 7
       - name: Measure photo retrieval on COIL-20 views
         if: ${{ !cancelled() && steps.model_files.outcome == 'success' }}
         run: |
