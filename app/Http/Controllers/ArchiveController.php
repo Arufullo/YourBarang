@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Claim;
 use App\Models\Report;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class ArchiveController extends Controller
@@ -14,6 +16,12 @@ class ArchiveController extends Controller
     {
         return view('reports.admin', [
             'reports' => Report::where('status', Report::COMPLETED)->latest('status_updated_at')->latest('id')->paginate(18),
+            'stats' => [
+                'active_reports' => Report::where('status', Report::ACTIVE)->count(),
+                'completed_reports' => Report::where('status', Report::COMPLETED)->count(),
+                'claims' => Claim::count(),
+                'complaints' => Schema::hasTable('complaints') ? DB::table('complaints')->count() : 0,
+            ],
         ]);
     }
 

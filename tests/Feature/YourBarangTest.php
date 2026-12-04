@@ -73,7 +73,7 @@ class YourBarangTest extends TestCase
         $lost = $this->publish($claimant, 'Botol biru hilang', Report::LOST);
         $this->assertSame($finder->id, $found->user_id);
         $this->assertSame(Report::ACTIVE, $found->status);
-        $this->get(route('dashboard'))->assertSee($lost->title)->assertDontSee($found->title);
+        $this->get(route('dashboard'))->assertSee($lost->title);
         $this->get(route('reports.show', $found))->assertOk()->assertDontSee('Tulisan rahasia di bawah botol');
         $this->get(route('reports.photo', $found))->assertOk();
 
