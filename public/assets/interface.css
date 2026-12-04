@@ -252,19 +252,18 @@ h1, .page-intro h1 { font-size: 2.25rem; line-height: 1.1; font-weight: 750; }
 
 .report-catalog { margin-block-start: 28px; }
 .report-catalog-header {
-    display: flex;
-    align-items: end;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px 20px;
+    display: grid;
+    grid-template: "title filters" auto "count filters" auto / minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 20px;
     padding-block-end: 14px;
     border-bottom: 1px solid var(--outline);
     margin-block-end: 16px;
 }
 
-.report-catalog-header h2 { margin: 0; font-size: 1.45rem; font-weight: 740; }
-.report-result-count { margin: 2px 0 0; font-weight: 550; }
-.status-dashboard-tabs { gap: 3px; margin: 0; }
+.report-catalog-header h2 { grid-area: title; margin: 0; font-size: 1.45rem; font-weight: 740; }
+.report-result-count { grid-area: count; margin: 0; font-weight: 550; }
+.status-dashboard-tabs { grid-area: filters; gap: 3px; margin: 0; }
 .status-dashboard-tabs a {
     min-height: 44px;
     padding-inline: 12px;
@@ -288,7 +287,7 @@ h1, .page-intro h1 { font-size: 2.25rem; line-height: 1.1; font-weight: 750; }
 .report-results-grid .report-card { border-radius: 14px; background: var(--surface); }
 .report-results-grid .report-card .photo-frame { aspect-ratio: 4 / 3; }
 .report-results-grid .report-card .photo-frame img { transition: transform 360ms var(--ease-out); }
-.report-results-grid .report-card h2 { font-size: 1.125rem; }
+.report-results-grid .report-card-title { margin: 0 0 4px; font-size: 1.125rem; font-weight: 730; }
 .report-results-grid .report-card .card-body { padding: 14px; }
 .report-card-area { display: flex; align-items: center; gap: 4px; }
 .report-card-area .interface-icon { width: 1.05rem; height: 1.05rem; margin-inline-start: -2px; }
@@ -308,6 +307,13 @@ h1, .page-intro h1 { font-size: 2.25rem; line-height: 1.1; font-weight: 750; }
 .chat-panel, .chat-thread { border-radius: 14px; }
 .table { --bs-table-color: var(--ink); }
 .table-responsive { border-radius: 10px; }
+.admin-sections {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.admin-sections .btn[aria-current="page"] { background: var(--forest); color: var(--surface); }
 .pagination {
     --bs-pagination-color: var(--primary);
     --bs-pagination-bg: var(--surface);
@@ -372,7 +378,6 @@ h1, .page-intro h1 { font-size: 2.25rem; line-height: 1.1; font-weight: 750; }
 
     .mobile-tabs {
         --tab-inset: 5px;
-        --mobile-press: 0px;
         position: fixed;
         z-index: 1040;
         right: max(10px, env(safe-area-inset-right, 0px));
@@ -392,7 +397,7 @@ h1, .page-intro h1 { font-size: 2.25rem; line-height: 1.1; font-weight: 750; }
 
     @supports ((backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px))) {
         .mobile-tabs {
-            background: linear-gradient(165deg, #ffffffcf, #eef5e4bd 64%, #edfaefdc);
+            background: linear-gradient(165deg, #ffffffef, #eef5e4de 64%, #edfaefec);
             -webkit-backdrop-filter: blur(18px) saturate(1.45);
             backdrop-filter: blur(18px) saturate(1.45);
         }
@@ -454,9 +459,14 @@ h1, .page-intro h1 { font-size: 2.25rem; line-height: 1.1; font-weight: 750; }
     .report-search { padding: 10px; }
     .report-search-tools .btn { white-space: normal; }
     .report-catalog { margin-block-start: 22px; }
-    .report-catalog-header { padding-block-end: 10px; margin-block-end: 12px; }
+    .report-catalog-header {
+        grid-template: "title" auto "filters" auto "count" auto / minmax(0, 1fr);
+        gap: 6px;
+        padding-block-end: 10px;
+        margin-block-end: 12px;
+    }
     .report-grid.report-results-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .report-results-grid .report-card h2 { font-size: 1rem; }
+    .report-results-grid .report-card-title { font-size: 1rem; }
     .report-results-grid .report-card .card-body { padding: 10px; }
     .status-dashboard-tabs a { padding-inline: 8px; font-size: .8125rem; }
     .form-control, .form-select, .report-search-field input { font-size: 1rem; }
@@ -464,6 +474,8 @@ h1, .page-intro h1 { font-size: 2.25rem; line-height: 1.1; font-weight: 750; }
     .chat-page .chat-panel { height: clamp(20rem, calc(100dvh - var(--tab-height) - 8rem), 44rem); }
     .chat-compose-row textarea { flex: 1; }
     .dashboard-account-actions { gap: 6px; }
+    .admin-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .admin-sections .btn { white-space: normal; }
 }
 
 @media (max-width: 350px) {

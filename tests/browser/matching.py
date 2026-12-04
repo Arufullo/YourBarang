@@ -172,6 +172,9 @@ def check_suggestions(browser, width, capture=False):
         panel.get_by_role("link", name="Hubungi pelapor").first.click()
         expect(page.get_by_role("heading", name="Pesan Privat")).to_be_visible()
         expect(page.locator("[data-live-chat]")).to_be_visible()
+        fits_viewport(page)
+        if capture:
+            screenshot(page, f"pesan-privat-{width}")
         print(f"Suggestions, section navigation and live chat entry passed at {width}px.")
 
 
@@ -230,7 +233,38 @@ def check_mobile_tabs(browser, reduced_motion):
         expect(tabs.get_by_role("link", name="Profil")).to_have_attribute("aria-current", "page")
         expect(page.get_by_role("heading", name="Profil Akun", exact=True)).to_be_visible()
         fits_viewport(page)
+        screenshot(page, f"profil-{browser.browser_type.name}-320")
+        explore.tap()
+        page.locator(".report-card").filter(has_text="Botol biru temuan").tap()
+        page.get_by_role("link", name="Ajukan Klaim", exact=True).tap()
+        expect(page.get_by_role("button", name="Kirim Klaim")).to_be_enabled()
+        expect(tabs.get_by_role("link", name="Aktivitas")).to_have_attribute("aria-current", "page")
+        fits_viewport(page)
+        screenshot(page, f"klaim-{browser.browser_type.name}-320")
         print(f"Mobile tabs, touch targets and back navigation passed on {browser.browser_type.name} with {reduced_motion} motion.")
+
+
+def check_admin(browser, width):
+    with closing(browser.new_context(viewport={"width": width, "height": 800}, has_touch=width < 600)) as context:
+        page = context.new_page()
+        page.goto(f"{BASE}/admin/akun")
+        page.get_by_label("Email", exact=True).fill("admin@example.test")
+        page.get_by_label("Kata sandi", exact=True).fill("local-browser-pass")
+        page.get_by_role("button", name="Masuk", exact=True).click()
+        expect(page.get_by_role("heading", name="Kelola Akun")).to_be_visible()
+        navigation = page.get_by_role("navigation", name="Panel admin")
+        expect(navigation.get_by_role("link", name="Akun", exact=True)).to_have_attribute("aria-current", "page")
+        mobile_tabs = page.get_by_role("navigation", name="Navigasi bawah")
+        if width < 768:
+            expect(mobile_tabs.get_by_role("link", name="Profil")).to_have_attribute("aria-current", "page")
+        else:
+            expect(mobile_tabs).not_to_be_visible()
+        fits_viewport(page)
+        screenshot(page, f"admin-akun-{width}")
+        navigation.get_by_role("link", name="Moderasi Forum").click()
+        expect(page.get_by_role("heading", name="Moderasi Forum")).to_be_visible()
+        fits_viewport(page)
+        print(f"Admin and moderation navigation passed at {width}px.")
 
 
 with sync_playwright() as playwright:
@@ -243,6 +277,8 @@ with sync_playwright() as playwright:
         check_suggestions(chromium, 1280, capture=True)
         check_no_javascript(chromium)
         check_mobile_tabs(chromium, "reduce")
+        check_admin(chromium, 360)
+        check_admin(chromium, 1280)
     with closing(playwright.webkit.launch()) as webkit:
         check_search(webkit, 390, 844, touch=True, mobile=True, capture=True)
         check_mobile_tabs(webkit, "no-preference")

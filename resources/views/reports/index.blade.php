@@ -175,18 +175,16 @@
 
     <section class="report-catalog" aria-labelledby="report-list-heading">
         <div class="report-catalog-header">
-            <div>
-                <h2 id="report-list-heading">{{ $photo ? 'Hasil pencarian foto' : 'Daftar laporan' }}</h2>
-                @unless ($loadFailed)
-                    <p class="report-result-count" role="status">{{ $photo ? $reports->total().' kandidat berdasarkan foto' : $reports->total().' laporan' }}</p>
-                @endunless
-            </div>
+            <h2 id="report-list-heading">{{ $photo ? 'Hasil pencarian foto' : 'Daftar laporan' }}</h2>
             <nav class="status-dashboard-tabs" aria-label="Dashboard status laporan">
                 <a href="{{ route('reports.index') }}" @if ($mode === 'all') aria-current="page" @endif>Semua</a>
                 <a href="{{ route('reports.dashboard.lost') }}" @if ($mode === 'lost') aria-current="page" @endif>Hilang</a>
                 <a href="{{ route('reports.dashboard.found') }}" @if ($mode === 'found') aria-current="page" @endif>Temuan</a>
                 <a href="{{ route('reports.found') }}" @if ($mode === 'ketemu') aria-current="page" @endif>Barang Ketemu</a>
             </nav>
+            @unless ($loadFailed)
+                <p class="report-result-count" role="status">{{ $photo ? $reports->total().' kandidat berdasarkan foto' : $reports->total().' laporan' }}</p>
+            @endunless
         </div>
 
     <p id="report-loading" class="small text-muted" role="status" hidden>Memuat laporan…</p>
@@ -205,7 +203,7 @@
                             <span class="status-label">Selesai</span>
                         @endif
                     </div>
-                    <h2>{{ $report->title }}</h2>
+                    <h3 class="report-card-title">{{ $report->title }}</h3>
                     <p class="card-meta report-card-area"><x-interface-icon name="location" />{{ $report->area->name }}</p>
                     @if ($found)
                         @php($expiresAt = $report->status_updated_at->copy()->addDays(3))

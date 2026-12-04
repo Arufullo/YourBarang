@@ -11,6 +11,11 @@ $seeker = App\Models\User::factory()->create([
     'email' => 'seeker@example.test',
     'password' => 'local-browser-pass',
 ]);
+App\Models\User::factory()->admin()->create([
+    'name' => 'Admin Demo',
+    'email' => 'admin@example.test',
+    'password' => 'local-browser-pass',
+]);
 
 $today = now('Asia/Jakarta')->toDateString();
 $yesterday = now('Asia/Jakarta')->subDay()->toDateString();
