@@ -74,6 +74,7 @@ def check_search(browser, width, height, touch=False, mobile=False, capture=Fals
         expect(upload).to_be_focused()
         fits_viewport(page)
         if width < 575:
+            page.wait_for_function("document.querySelector('#photo-dialog').getAnimations().every(a => a.playState === 'finished')")
             box = dialog.bounding_box()
             assert box and abs(box["y"] + box["height"] - page.viewport_size["height"]) < 2, "Photo dialog should sit at the bottom on narrow screens"
         page.keyboard.press("Escape")
@@ -178,6 +179,8 @@ def check_no_javascript(browser):
     with closing(browser.new_context(java_script_enabled=False, viewport={"width": 360, "height": 800})) as context:
         page = context.new_page()
         page.goto(f"{BASE}/")
+        tabs = page.get_by_role("navigation", name="Navigasi bawah")
+        expect(tabs.get_by_role("link", name="Jelajah")).to_have_attribute("aria-current", "page")
         page.locator("#photo-search-fallback > summary").click()
         page.get_by_label("Pilih Foto").set_input_files(PHOTO)
         page.get_by_text("Tambah hingga 2 foto (opsional)", exact=True).click()
@@ -190,6 +193,46 @@ def check_no_javascript(browser):
         print("Photo search and detail return passed without JavaScript.")
 
 
+def check_mobile_tabs(browser, reduced_motion):
+    with closing(browser.new_context(
+        viewport={"width": 320, "height": 640}, has_touch=True, is_mobile=True,
+        reduced_motion=reduced_motion,
+    )) as context:
+        page = context.new_page()
+        page.goto(f"{BASE}/")
+        tabs = page.get_by_role("navigation", name="Navigasi bawah")
+        explore = tabs.get_by_role("link", name="Jelajah")
+        found = tabs.get_by_role("link", name="Ketemu")
+        expect(explore).to_have_attribute("aria-current", "page")
+        assert tabs.get_by_role("link").count() == 5
+        for bounds in tabs.get_by_role("link").evaluate_all(
+            "(links) => links.map(link => ({width: link.offsetWidth, height: link.offsetHeight}))"
+        ):
+            assert bounds["width"] >= 44 and bounds["height"] >= 44, "A tab touch target is too small"
+
+        found.tap()
+        expect(found).to_have_attribute("aria-current", "page")
+        expect(page.get_by_role("heading", name="Barang Ketemu", exact=True)).to_be_visible()
+        if reduced_motion == "reduce":
+            assert tabs.locator(".mobile-tab-lens").evaluate("(lens) => lens.getAnimations().length") == 0
+        page.go_back()
+        expect(explore).to_have_attribute("aria-current", "page")
+
+        tabs.get_by_role("link", name="Lapor").tap()
+        expect(page.get_by_role("heading", name="Masuk ke YourBarang")).to_be_visible()
+        page.get_by_label("Email", exact=True).fill("seeker@example.test")
+        page.get_by_label("Kata sandi", exact=True).fill("local-browser-pass")
+        page.get_by_role("button", name="Masuk", exact=True).tap()
+        expect(page.get_by_role("heading", name="Buat Laporan", exact=True)).to_be_visible()
+        expect(tabs.get_by_role("link", name="Lapor")).to_have_attribute("aria-current", "page")
+        screenshot(page, f"buat-laporan-{browser.browser_type.name}-320")
+        tabs.get_by_role("link", name="Profil").tap()
+        expect(tabs.get_by_role("link", name="Profil")).to_have_attribute("aria-current", "page")
+        expect(page.get_by_role("heading", name="Profil Akun", exact=True)).to_be_visible()
+        fits_viewport(page)
+        print(f"Mobile tabs, touch targets and back navigation passed on {browser.browser_type.name} with {reduced_motion} motion.")
+
+
 with sync_playwright() as playwright:
     with closing(playwright.chromium.launch()) as chromium:
         check_search(chromium, 320, 568, touch=True, mobile=True)
@@ -199,5 +242,7 @@ with sync_playwright() as playwright:
         check_suggestions(chromium, 360, capture=True)
         check_suggestions(chromium, 1280, capture=True)
         check_no_javascript(chromium)
+        check_mobile_tabs(chromium, "reduce")
     with closing(playwright.webkit.launch()) as webkit:
         check_search(webkit, 390, 844, touch=True, mobile=True, capture=True)
+        check_mobile_tabs(webkit, "no-preference")

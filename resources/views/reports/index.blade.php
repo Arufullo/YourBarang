@@ -46,10 +46,16 @@
         ]);
     @endphp
 
-    <header class="page-intro">
-        <h1>{{ $pageTitle }}</h1>
-        <p>{{ $pageSubtitle }}</p>
-    </header>
+    <div class="listing-masthead @if ($mode === 'all') listing-masthead--home @endif">
+        <header class="page-intro">
+            @if ($mode === 'all')
+                <h1>Cari barang yang hilang di kampus.</h1>
+                <p>Telusuri barang temuan dengan nama, lokasi, atau foto.</p>
+            @else
+                <h1>{{ $pageTitle }}</h1>
+                <p>{{ $pageSubtitle }}</p>
+            @endif
+        </header>
 
     <section class="report-search" aria-label="Pencarian laporan">
         <div class="report-search-tools">
@@ -165,19 +171,28 @@
             @endif
         </div>
     </section>
+    </div>
 
-    <nav class="status-dashboard-tabs" aria-label="Dashboard status laporan">
-        <a href="{{ route('reports.index') }}" @if ($mode === 'all') aria-current="page" @endif>Semua</a>
-        <a href="{{ route('reports.dashboard.lost') }}" @if ($mode === 'lost') aria-current="page" @endif>Hilang</a>
-        <a href="{{ route('reports.dashboard.found') }}" @if ($mode === 'found') aria-current="page" @endif>Temuan</a>
-        <a href="{{ route('reports.found') }}" @if ($mode === 'ketemu') aria-current="page" @endif>Barang Ketemu</a>
-    </nav>
+    <section class="report-catalog" aria-labelledby="report-list-heading">
+        <div class="report-catalog-header">
+            <div>
+                <h2 id="report-list-heading">{{ $photo ? 'Hasil pencarian foto' : 'Daftar laporan' }}</h2>
+                @unless ($loadFailed)
+                    <p class="report-result-count" role="status">{{ $photo ? $reports->total().' kandidat berdasarkan foto' : $reports->total().' laporan' }}</p>
+                @endunless
+            </div>
+            <nav class="status-dashboard-tabs" aria-label="Dashboard status laporan">
+                <a href="{{ route('reports.index') }}" @if ($mode === 'all') aria-current="page" @endif>Semua</a>
+                <a href="{{ route('reports.dashboard.lost') }}" @if ($mode === 'lost') aria-current="page" @endif>Hilang</a>
+                <a href="{{ route('reports.dashboard.found') }}" @if ($mode === 'found') aria-current="page" @endif>Temuan</a>
+                <a href="{{ route('reports.found') }}" @if ($mode === 'ketemu') aria-current="page" @endif>Barang Ketemu</a>
+            </nav>
+        </div>
 
     <p id="report-loading" class="small text-muted" role="status" hidden>Memuat laporan…</p>
     @if ($loadFailed)
         <p class="alert alert-danger" role="alert">Laporan gagal dimuat. <a href="{{ request()->fullUrl() }}">Coba lagi</a>.</p>
     @else
-    <p class="report-result-count" role="status">{{ $photo ? $reports->total().' kandidat berdasarkan foto' : $reports->total().' laporan' }}</p>
     <div class="report-grid report-results-grid">
         @forelse ($reports as $report)
             <a class="report-card" id="laporan-{{ $report->id }}" href="{{ route('reports.show', ['report' => $report, ...$detailContext]) }}">
@@ -191,7 +206,7 @@
                         @endif
                     </div>
                     <h2>{{ $report->title }}</h2>
-                    <p class="card-meta report-card-area">{{ $report->area->name }}</p>
+                    <p class="card-meta report-card-area"><x-interface-icon name="location" />{{ $report->area->name }}</p>
                     @if ($found)
                         @php($expiresAt = $report->status_updated_at->copy()->addDays(3))
                         <p class="card-meta status-update">Diperbarui <x-wib-time :date="$report->status_updated_at" /> · Dihapus otomatis {{ $expiresAt->locale('id')->diffForHumans() }}</p>
@@ -221,4 +236,5 @@
         <div class="mt-4">{{ $reports->links() }}</div>
     @endif
     @endif
+    </section>
 @endsection
