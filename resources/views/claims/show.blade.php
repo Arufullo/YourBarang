@@ -32,6 +32,43 @@
             @if ($claim->reason)
                 <p class="description mb-0">Alasan · {{ $claim->reason }}</p>
             @endif
+            @if ($claim->dispute_reason)
+                <p class="description mb-0 mt-2">Alasan sengketa · {{ $claim->dispute_reason }}</p>
+            @endif
+            @php
+                $canDispute = ($claim->status === App\Models\Claim::REJECTED
+                        && $claim->claimant_id === auth()->id()
+                        && in_array($claim->foundReport->status, App\Models\Report::OPEN, true))
+                    || ($claim->status === App\Models\Claim::APPROVED
+                        && ($claim->claimant_id === auth()->id() || $isFinder)
+                        && ! $isComplete);
+            @endphp
+            @if ($canDispute)
+                <details class="filter-panel mt-3">
+                    <summary>Ajukan Peninjauan</summary>
+                    <form class="mt-3" method="post" action="{{ route('claims.dispute', $claim) }}">
+                        @csrf
+                        <label class="form-label" for="dispute-reason">Alasan peninjauan</label>
+                        <textarea class="form-control" id="dispute-reason" name="reason" required minlength="10" maxlength="300">{{ old('reason') }}</textarea>
+                        <button class="btn btn-outline-secondary mt-2">Kirim ke Antrean Admin</button>
+                    </form>
+                </details>
+            @endif
+            @if (auth()->user()->isAdmin() && $claim->status === App\Models\Claim::UNDER_REVIEW)
+                <div class="section-divider">
+                    <h3>Keputusan Peninjauan Admin</h3>
+                    <form class="mt-2" method="post" action="{{ route('admin.disputes.resolve', $claim) }}">
+                        @csrf
+                        @method('PATCH')
+                        <label class="form-label" for="admin-dispute-reason">Alasan keputusan admin</label>
+                        <textarea class="form-control" id="admin-dispute-reason" name="reason" required minlength="10" maxlength="300"></textarea>
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            <button class="btn btn-primary" name="decision" value="return">Kembalikan ke Pemeriksaan</button>
+                            <button class="btn btn-outline-secondary" name="decision" value="reject">Tolak Klaim</button>
+                        </div>
+                    </form>
+                </div>
+            @endif
             @if ($isFinder && $claim->status === App\Models\Claim::PENDING)
                 <div class="section-divider">
                     <form method="post" action="{{ route('claims.decide', $claim) }}">

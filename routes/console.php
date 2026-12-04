@@ -73,6 +73,13 @@ if (config('yourbarang.archive_after_days') > 0) {
     Schedule::command('yourbarang:archive-expired')->daily()->withoutOverlapping(60);
 }
 
+Artisan::command('yourbarang:purge-completed', function (): void {
+    $deleted = Report::purgeExpiredCompleted();
+    $this->info("Laporan selesai kedaluwarsa dihapus: {$deleted}.");
+})->purpose('Hapus otomatis laporan yang sudah berada di Barang Ketemu (Selesai) selama 3 hari');
+
+Schedule::command('yourbarang:purge-completed')->hourly()->withoutOverlapping(60);
+
 Artisan::command('yourbarang:index-matches {--scheduled}', function (EmbeddingModels $models, ReportEmbeddings $embeddings, ReportMatches $matches): int {
     foreach (Report::visible()->where('status', Report::ACTIVE)->where('kind', Report::FOUND)->lazyById() as $found) {
         $matches->notifyNewPairs($found);

@@ -24,6 +24,24 @@ class Claim extends Model
 
     public const UNDER_REVIEW = 'Dalam Peninjauan';
 
+    protected function casts(): array
+    {
+        return [
+            'disputed_at' => 'datetime',
+            'reviewed_at' => 'datetime',
+        ];
+    }
+
+    public function disputer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'disputed_by');
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
     public function foundReport(): BelongsTo
     {
         return $this->belongsTo(Report::class);
