@@ -95,7 +95,8 @@ if (tabs) {
             }
             gesture.dragging = true;
             lensMotion?.cancel();
-            tabs.setPointerCapture(event.pointerId);
+            // Touch already captures the pointer on the original link. Moving that
+            // capture to the nav would cancel the gesture when the link loses it.
             tabs.setAttribute('data-lens-dragging', '');
         }
         const limit = links.length - 1;
