@@ -4,18 +4,34 @@
 
 @section('content')
     <h1>{{ $found ? 'Barang Ketemu' : 'Barang Hilang dan Temuan' }}</h1>
-    <form method="get" action="{{ route($found ? 'reports.found' : 'reports.index') }}">
-        <div class="list-tools mb-3">
-            <label class="visually-hidden" for="q">Cari nama barang</label>
-            <input class="form-control" type="search" id="q" name="q" placeholder="Cari nama barang atau lokasi" value="{{ $filters['q'] ?? '' }}" maxlength="100">
-            <button class="btn btn-outline-secondary">Cari</button>
-            @unless ($found)
-                <button class="btn btn-outline-secondary photo-search-trigger" type="button" id="open-photo-search" aria-haspopup="dialog" aria-controls="photo-dialog">
-                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-                    {{ $photo ? 'Ganti Foto' : 'Cari lewat foto' }}
-                </button>
-            @endunless
-        </div>
+    <div class="list-tools mb-3">
+        @if ($photo)
+            <form class="photo-search-active" method="post" action="{{ route('photo-search.destroy', $filters) }}">
+                @csrf
+                @method('delete')
+                <img src="data:image/jpeg;base64,{{ $photo['preview'] }}" width="38" height="36" alt="Foto pencarian">
+                <span>Pencarian foto aktif</span>
+                <button class="text-button" type="submit">Hapus Foto</button>
+            </form>
+        @else
+            <label class="visually-hidden" for="q">Cari nama barang atau lokasi</label>
+            <input class="form-control" type="search" form="report-filters" id="q" name="q" placeholder="Cari nama barang atau lokasi" value="{{ $filters['q'] ?? '' }}" maxlength="100">
+            <button class="btn btn-outline-secondary" type="submit" form="report-filters">Cari</button>
+        @endif
+        @unless ($found)
+            <button class="btn btn-outline-secondary photo-search-trigger" type="button" id="open-photo-search" aria-haspopup="dialog" aria-controls="photo-dialog" hidden>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                {{ $photo ? 'Ganti Foto' : 'Cari lewat foto' }}
+            </button>
+        @endunless
+    </div>
+    @unless ($found)
+        @include('reports.photo-search')
+    @endunless
+    <form method="get" id="report-filters" action="{{ route($found ? 'reports.found' : 'reports.index') }}">
+        @if ($photo && isset($filters['q']))
+            <input type="hidden" name="q" value="{{ $filters['q'] }}">
+        @endif
         <details class="filter-panel mb-4" @if (collect($filters)->except('q')->filter()->isNotEmpty()) open @endif>
             <summary>Filter laporan</summary>
             <div class="panel mt-2">
@@ -60,14 +76,11 @@
                 </div>
                 <div class="d-flex flex-wrap gap-2 mt-3">
                     <button class="btn btn-primary">Terapkan Filter</button>
-                    <a class="btn btn-outline-secondary" href="{{ route($found ? 'reports.found' : 'reports.index') }}">Reset Filter</a>
+                    <a class="btn btn-outline-secondary" href="{{ route($found ? 'reports.found' : 'reports.index', $photo ? array_intersect_key($filters, ['q' => true]) : []) }}">Reset Filter</a>
                 </div>
             </div>
         </details>
     </form>
-    @unless ($found)
-        @include('reports.photo-search')
-    @endunless
     <p class="small text-muted" @if ($photo) role="status" @endif>{{ $photo ? $reports->total().' kandidat berdasarkan foto' : $reports->total().' laporan' }}</p>
     <div class="report-grid">
         @forelse ($reports as $report)

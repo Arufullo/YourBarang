@@ -57,9 +57,14 @@
     height: 18px;
 }
 
-.photo-search-active {
+.list-tools .photo-search-active {
+    flex: 1 1 280px;
     height: auto;
     min-height: 48px;
+}
+
+.photo-search-trigger {
+    flex-shrink: 0;
 }
 
 .photo-search-active button {

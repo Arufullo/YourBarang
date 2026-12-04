@@ -49,7 +49,7 @@ class ReportController extends Controller
             }
         }
 
-        if (isset($filters['q'])) {
+        if (! $photo && isset($filters['q'])) {
             $search = '%'.$filters['q'].'%';
             $reports->where(fn ($query) => $query->whereLike('title', $search)
                 ->orWhereLike('description', $search)

@@ -56,6 +56,8 @@ Jika perlu, arahkan `YOURBARANG_MODEL_PYTHON` ke executable Python yang berisi d
 
 ### Uji pencocokan
 
+Pull request menjalankan pengujian pada PHP 8.5 dan MySQL melalui GitHub Actions, termasuk alur dengan kedua model ONNX, dialog di Chromium pada 360 dan 1280 px, serta pencarian dasar dengan JavaScript dinonaktifkan. Benchmark [COIL-20](https://www.cs.columbia.edu/CAVE/software/softlib/coil-20.php) memakai 15 foto galeri, 15 foto sudut lain dari tiga barang yang terindeks, dan lima foto barang di luar galeri. Uji data kampus mengikuti prosedur di bawah.
+
 - Jalankan `php artisan test --filter=MatchingTest` untuk menguji aturan saran, notifikasi, filter foto, urutan hasil, pagination, validasi, dan batas waktu 15 menit dengan vektor yang dikendalikan oleh tes.
 - Untuk uji foto PRD, siapkan minimal enam foto galeri termasuk barang sejenis yang berbeda, lima foto objek yang sama dari sudut berbeda, dan satu foto tanpa pasangan. Simpan manifest JSON dengan `gallery` berupa pemetaan ID ke nama berkas foto, serta `queries` berupa daftar objek dengan kolom `photo` dan `expected`. Isi `expected` dengan ID di galeri atau `null` untuk foto tanpa pasangan. Jalankan `python scripts/matching/evaluate_photos.py manifest.json`. Target PRD adalah minimal empat dari lima foto menampilkan laporan yang benar di lima teratas.
 - Untuk memeriksa pengaruh F13, isi judul dan deskripsi berbahasa Indonesia untuk pasangan barang sama, mirip, dan berbeda dalam kategori yang sama. Sertakan laporan tanpa foto. Bandingkan posisi kandidat benar pada **Area & waktu** dan **Kemiripan**, lalu catat berapa yang muncul di lima teratas dan berapa yang terlewat.

@@ -39,7 +39,11 @@ def evaluate(manifest, encoder, threshold):
         else:
             hits += rank is not None and rank <= 5
             misses += rank is None
-        print(f'{query["photo"]}: peringkat={rank}, skor tertinggi={ranked[0][1]:.3f}, diterima={len(accepted)}')
+        expected_score = f"{dict(ranked)[expected]:.3f}" if expected is not None else "—"
+        print(
+            f'{query["photo"]}: peringkat={rank}, skor pasangan={expected_score}, '
+            f'skor tertinggi={ranked[0][1]:.3f}, diterima={len(accepted)}'
+        )
 
     print(f'Top 5: {hits}/{len(positives)} · pasangan di luar ambang: {misses}/{len(positives)}')
     print(f'Pencarian tanpa pasangan yang memunculkan hasil: {false_matches}/{len(negatives)}')

@@ -91,7 +91,7 @@ class MatchingTest extends TestCase
             $mock->shouldReceive('photoAvailable')->andReturn(true);
             $mock->shouldReceive('photo')->twice()->andReturn(['vector' => [1.0, 0.0], 'preview' => 'aGVsbG8=']);
         });
-        $filter = ['area_id' => 1];
+        $filter = ['area_id' => 1, 'q' => $weak->title];
         $url = route('reports.index', $filter);
         $this->post(route('photo-search.store', $filter), ['search_photo' => $this->photo()])->assertRedirect($url);
         $key = session('report_photo_search');
@@ -103,7 +103,7 @@ class MatchingTest extends TestCase
 
         $this->delete(route('photo-search.destroy', $filter))->assertRedirect($url)->assertSessionMissing('report_photo_search');
         $this->assertNull(Cache::get($key));
-        $this->get($url)->assertSee($weak->title)->assertDontSee('Pencarian foto aktif');
+        $this->get($url)->assertSee($weak->title)->assertDontSee($earliest->title)->assertDontSee('Pencarian foto aktif');
         $this->post(route('photo-search.store', $filter), ['search_photo' => $this->photo()])->assertRedirect($url);
         $this->travel(16)->minutes();
         $this->get($url)->assertSee('Pencarian foto sudah berakhir.')->assertSee($weak->title)->assertSessionMissing('report_photo_search');
