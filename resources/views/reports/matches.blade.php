@@ -1,7 +1,7 @@
-<section class="panel match-panel" id="saran" aria-labelledby="match-heading" tabindex="-1">
+<section class="panel match-panel" aria-labelledby="saran">
     <header class="match-panel-header">
         <div class="match-panel-title">
-            <h2 id="match-heading">Saran Pasangan</h2>
+            <h2 id="saran" tabindex="-1">Saran Pasangan</h2>
             @if ($matches->total())
                 <span>{{ $matches->total() }} saran</span>
             @endif
@@ -28,13 +28,17 @@
                     <a class="match-item" href="{{ route('reports.show', $candidate) }}">
                         <x-report-photo :report="$candidate" />
                         <div class="match-item-body">
-                            <span @class(['kind-label', 'lost' => $candidate->kind === App\Models\Report::LOST])>{{ $candidate->kind }}</span>
-                            <h3>{{ $candidate->title }}</h3>
-                            <p>Untuk <strong>{{ $match['own']->title }}</strong></p>
-                            <p>{{ $reason }}, {{ $when }} · {{ $candidate->area->name }}</p>
-                            @if ($match['similarity'])
-                                <p>{{ $match['similarity']['photo_compared'] ? 'Dibandingkan lewat foto dan teks' : 'Dibandingkan lewat teks' }}</p>
-                            @endif
+                            <div class="match-candidate">
+                                <span @class(['kind-label', 'lost' => $candidate->kind === App\Models\Report::LOST])>{{ $candidate->kind }}</span>
+                                <h3>{{ $candidate->title }}</h3>
+                            </div>
+                            <div class="match-context">
+                                <p>Untuk <strong>{{ $match['own']->title }}</strong></p>
+                                <p>{{ $reason }}, {{ $when }} · {{ $candidate->area->name }}</p>
+                                @if ($match['similarity'])
+                                    <p>{{ $match['similarity']['photo_compared'] ? 'Dibandingkan lewat foto dan teks' : 'Dibandingkan lewat teks' }}</p>
+                                @endif
+                            </div>
                         </div>
                         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
                     </a>

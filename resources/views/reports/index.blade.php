@@ -56,80 +56,82 @@
             @include('reports.photo-search')
         @endunless
 
-        <form method="get" id="report-filters" action="{{ route($listingRoute) }}">
-            @if ($photo && isset($filters['q']))
-                <input type="hidden" name="q" value="{{ $filters['q'] }}">
-            @endif
-            <details class="report-filter">
-                <summary>
-                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/></svg>
-                    <span>Filter laporan</span>
-                    @if (count($filterChips))
-                        <span class="filter-count">{{ count($filterChips) }} aktif</span>
-                    @endif
-                    <svg class="icon filter-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                </summary>
-            <div class="report-filter-fields">
-                <div class="report-filter-grid">
-                    <div>
-                        <label class="form-label" for="kind">Jenis</label>
-                        <select class="form-select" id="kind" name="kind">
-                            <option value="">Semua jenis</option>
-                            @foreach ([App\Models\Report::LOST, App\Models\Report::FOUND] as $kind)
-                                <option @selected(($filters['kind'] ?? '') === $kind)>{{ $kind }}</option>
-                            @endforeach
-                        </select>
+        <div class="report-search-refine">
+            <form method="get" id="report-filters" action="{{ route($listingRoute) }}">
+                @if ($photo && isset($filters['q']))
+                    <input type="hidden" name="q" value="{{ $filters['q'] }}">
+                @endif
+                <details class="report-filter">
+                    <summary>
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/></svg>
+                        <span>Filter laporan</span>
+                        @if (count($filterChips))
+                            <span class="filter-count">{{ count($filterChips) }} aktif</span>
+                        @endif
+                        <svg class="icon filter-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </summary>
+                <div class="report-filter-fields">
+                    <div class="report-filter-grid">
+                        <div>
+                            <label class="form-label" for="kind">Jenis</label>
+                            <select class="form-select" id="kind" name="kind">
+                                <option value="">Semua jenis</option>
+                                @foreach ([App\Models\Report::LOST, App\Models\Report::FOUND] as $kind)
+                                    <option @selected(($filters['kind'] ?? '') === $kind)>{{ $kind }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        @foreach (['category_id' => ['Kategori', $categories], 'area_id' => ['Area', $areas]] as $field => [$label, $options])
+                            <div>
+                                <label class="form-label" for="{{ $field }}">{{ $label }}</label>
+                                <select class="form-select" id="{{ $field }}" name="{{ $field }}">
+                                    <option value="">Semua {{ strtolower($label) }}</option>
+                                    @foreach ($options as $option)
+                                        <option value="{{ $option->id }}" @selected(($filters[$field] ?? null) == $option->id)>{{ $option->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endforeach
+                        @unless ($found)
+                            <div>
+                                <label class="form-label" for="status">Status</label>
+                                <select class="form-select" id="status" name="status">
+                                    <option value="">Semua laporan terbuka</option>
+                                    @foreach (App\Models\Report::PUBLIC as $status)
+                                        <option @selected(($filters['status'] ?? '') === $status)>{{ $status }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endunless
+                        @foreach (['from' => 'Dari tanggal', 'to' => 'Sampai tanggal'] as $field => $label)
+                            <div>
+                                <label class="form-label" for="{{ $field }}">{{ $label }}</label>
+                                <input class="form-control" type="date" id="{{ $field }}" name="{{ $field }}" value="{{ $filters[$field] ?? '' }}">
+                            </div>
+                        @endforeach
                     </div>
-                    @foreach (['category_id' => ['Kategori', $categories], 'area_id' => ['Area', $areas]] as $field => [$label, $options])
-                        <div>
-                            <label class="form-label" for="{{ $field }}">{{ $label }}</label>
-                            <select class="form-select" id="{{ $field }}" name="{{ $field }}">
-                                <option value="">Semua {{ strtolower($label) }}</option>
-                                @foreach ($options as $option)
-                                    <option value="{{ $option->id }}" @selected(($filters[$field] ?? null) == $option->id)>{{ $option->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    @endforeach
-                    @unless ($found)
-                        <div>
-                            <label class="form-label" for="status">Status</label>
-                            <select class="form-select" id="status" name="status">
-                                <option value="">Semua laporan terbuka</option>
-                                @foreach (App\Models\Report::PUBLIC as $status)
-                                    <option @selected(($filters['status'] ?? '') === $status)>{{ $status }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    @endunless
-                    @foreach (['from' => 'Dari tanggal', 'to' => 'Sampai tanggal'] as $field => $label)
-                        <div>
-                            <label class="form-label" for="{{ $field }}">{{ $label }}</label>
-                            <input class="form-control" type="date" id="{{ $field }}" name="{{ $field }}" value="{{ $filters[$field] ?? '' }}">
-                        </div>
-                    @endforeach
+                    <div class="report-filter-actions">
+                        <button class="btn btn-primary">Terapkan Filter</button>
+                        <a class="btn btn-outline-secondary" href="{{ route($listingRoute, $keywordOnly) }}">Reset Filter</a>
+                    </div>
                 </div>
-                <div class="report-filter-actions">
-                    <button class="btn btn-primary">Terapkan Filter</button>
-                    <a class="btn btn-outline-secondary" href="{{ route($listingRoute, $keywordOnly) }}">Reset Filter</a>
-                </div>
-            </div>
-            </details>
-        </form>
+                </details>
+            </form>
 
-        @if ($filterChips)
-            <ul class="report-filter-chips" aria-label="Filter aktif">
-                @foreach ($filterChips as $name => $label)
-                    <li>
-                        <a class="report-filter-chip" aria-label="Hapus filter {{ $label }}"
-                            href="{{ route($listingRoute, array_diff_key($filters, [$name => true])) }}">
-                            <span>{{ $label }}</span>
-                            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-                        </a>
-                    </li>
-                @endforeach
-            </ul>
-        @endif
+            @if ($filterChips)
+                <ul class="report-filter-chips" aria-label="Filter aktif">
+                    @foreach ($filterChips as $name => $label)
+                        <li>
+                            <a class="report-filter-chip" aria-label="Hapus filter {{ $label }}"
+                                href="{{ route($listingRoute, array_diff_key($filters, [$name => true])) }}">
+                                <span>{{ $label }}</span>
+                                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </div>
     </section>
 
     <p class="report-result-count" role="status">{{ $photo ? $reports->total().' kandidat berdasarkan foto' : $reports->total().' laporan' }}</p>

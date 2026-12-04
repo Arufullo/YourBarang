@@ -68,7 +68,7 @@ def check_search(browser, width, height, touch=False, mobile=False, capture=Fals
         upload.set_input_files(PHOTO)
         expect(dialog.get_by_alt_text("Pratinjau foto yang dipilih")).to_be_visible()
         expect(dialog.get_by_text("item-02.jpg", exact=True)).to_be_visible()
-        expect(upload).not_to_have_attribute("aria-invalid", "true")
+        expect(dialog.get_by_label("Ganti pilihan")).not_to_have_attribute("aria-invalid", "true")
         expect(submit).to_be_enabled()
         if capture:
             screenshot(page, f"pratinjau-foto-{width}")
@@ -79,6 +79,8 @@ def check_search(browser, width, height, touch=False, mobile=False, capture=Fals
         expect(page.get_by_role("searchbox")).to_have_count(0)
         remove = page.get_by_role("link", name="Hapus filter Kantin")
         assert remove.bounding_box()["height"] >= 44, "The filter chip needs a full touch target"
+        if capture:
+            screenshot(page, f"hasil-foto-{width}")
         remove.click()
         expect(remove).to_have_count(0)
         expect(page.get_by_text("Pencarian foto aktif", exact=True)).to_be_visible()
@@ -111,7 +113,11 @@ def check_suggestions(browser, width, capture=False):
         fits_viewport(page)
         if capture:
             screenshot(page, f"saran-pasangan-{width}")
-        page.get_by_role("navigation", name="Bagian Aktivitas Saya").get_by_role("link", name="Laporan", exact=True).click()
+        navigation = page.get_by_role("navigation", name="Bagian Aktivitas Saya")
+        first = navigation.get_by_role("link", name="Saran", exact=True).bounding_box()
+        last = navigation.get_by_role("link", name="Notifikasi", exact=True).bounding_box()
+        assert abs(first["y"] - last["y"]) < 1, "Dashboard shortcuts should fit in one row"
+        navigation.get_by_role("link", name="Laporan", exact=True).click()
         expect(reports).to_be_focused()
         print(f"Suggestions, ordering and section navigation passed at {width}px.")
 

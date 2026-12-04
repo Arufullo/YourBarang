@@ -116,9 +116,24 @@
     margin: 0;
 }
 
-.report-filter,
+.report-search-refine,
 .photo-search-fallback {
     margin-top: 10px;
+}
+
+.report-search-refine {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px 8px;
+}
+
+.report-search-refine > form {
+    max-width: 100%;
+}
+
+.report-search-refine:has(.report-filter[open]) > form {
+    flex: 1 1 100%;
 }
 
 .report-filter summary,
@@ -198,7 +213,7 @@
     flex-wrap: wrap;
     gap: 6px 8px;
     list-style: none;
-    margin: 4px 0 0;
+    margin: 0;
     padding: 0;
 }
 
@@ -352,6 +367,10 @@
     cursor: pointer;
 }
 
+.photo-dialog .photo-picker:has(input[aria-invalid="true"]) {
+    border-color: var(--primary);
+}
+
 .photo-dialog .photo-picker:focus-within {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
@@ -448,7 +467,7 @@
     background: var(--canvas);
 }
 
-.match-panel,
+.match-panel h2[id],
 .dashboard-remainder h2[id] {
     scroll-margin-top: 16px;
 }
@@ -498,7 +517,7 @@
 
 .match-list {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
     gap: 10px;
     list-style: none;
     padding: 0;
@@ -573,6 +592,24 @@
     }
 }
 
+@media (min-width: 992px) {
+    .match-list:has(> li:only-child) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .match-list:has(> li:only-child) .match-item-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+        align-items: center;
+        gap: 16px;
+    }
+
+    .match-list:has(> li:only-child) .match-context {
+        border-inline-start: 1px solid var(--outline);
+        padding-inline-start: 16px;
+    }
+}
+
 @media (max-width: 575px) {
     .header-inner {
         flex-wrap: wrap;
@@ -596,7 +633,25 @@
 
     .report-search-tools > .btn,
     .report-search-tools > .photo-clear-form {
-        flex: 1 1 auto;
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .report-search-tools > .btn,
+    .photo-clear-form > .btn {
+        padding-inline: 10px;
+    }
+
+    .dashboard-jumps {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+    }
+
+    .dashboard-jumps a {
+        min-width: 0;
+        padding-inline: 4px;
+        overflow-wrap: anywhere;
     }
 
     .photo-clear-form > .btn {
@@ -616,6 +671,12 @@
 
     .photo-dialog-actions .btn {
         flex: 1 1 0;
+    }
+
+    .match-order {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
     }
 }
 

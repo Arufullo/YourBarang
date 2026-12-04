@@ -22,7 +22,7 @@
                 <span id="search-photo-label">Pilih Foto</span>
             </label>
             <input class="form-control" type="file" id="search-photo" name="search_photo" accept="image/jpeg,image/png,image/webp"
-                aria-label="Pilih Foto" aria-describedby="search-photo-help search-photo-error" @if ($errors->photoSearch->any()) aria-invalid="true" @endif required>
+                aria-describedby="search-photo-help search-photo-error" @if ($errors->photoSearch->any()) aria-invalid="true" @endif required>
         </div>
         <p class="photo-picker-help" id="search-photo-help">JPG, PNG, atau WebP. Maksimal 5 MB.</p>
         <p class="field-error" id="search-photo-error" role="alert">{{ $errors->photoSearch->first('search_photo') }}</p>
