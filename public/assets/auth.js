@@ -7,5 +7,6 @@ passwordVisibility.hidden = false;
 passwordVisibility.addEventListener('click', () => {
     const show = passwordFields[0].type === 'password';
     passwordFields.forEach(field => { field.type = show ? 'text' : 'password'; });
-    passwordVisibility.textContent = show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi';
+    passwordVisibility.setAttribute('aria-pressed', String(show));
+    passwordVisibility.textContent = show ? 'Sembunyi' : 'Lihat';
 });

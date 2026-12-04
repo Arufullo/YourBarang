@@ -202,10 +202,19 @@ def check_mobile_tabs(browser, reduced_motion):
         reduced_motion=reduced_motion,
     )) as context:
         page = context.new_page()
+        page.add_init_script("""() => {
+            const animate = Element.prototype.animate;
+            window.tabLensMotionCount = 0;
+            Element.prototype.animate = function (...args) {
+                if (this.classList.contains('mobile-tab-lens')) window.tabLensMotionCount += 1;
+                return animate.apply(this, args);
+            };
+        }""")
         page.goto(f"{BASE}/")
         tabs = page.get_by_role("navigation", name="Navigasi bawah")
         explore = tabs.get_by_role("link", name="Jelajah")
         found = tabs.get_by_role("link", name="Ketemu")
+        expect(page.locator(".desktop-account")).not_to_be_visible()
         expect(explore).to_have_attribute("aria-current", "page")
         assert tabs.get_by_role("link").count() == 5
         for bounds in tabs.get_by_role("link").evaluate_all(
@@ -216,17 +225,30 @@ def check_mobile_tabs(browser, reduced_motion):
         found.tap()
         expect(found).to_have_attribute("aria-current", "page")
         expect(page.get_by_role("heading", name="Barang Ketemu", exact=True)).to_be_visible()
-        if reduced_motion == "reduce":
-            assert tabs.locator(".mobile-tab-lens").evaluate("(lens) => lens.getAnimations().length") == 0
+        assert page.evaluate("window.tabLensMotionCount") == (0 if reduced_motion == "reduce" else 1)
         page.go_back()
         expect(explore).to_have_attribute("aria-current", "page")
 
         tabs.get_by_role("link", name="Lapor").tap()
         expect(page.get_by_role("heading", name="Masuk ke YourBarang")).to_be_visible()
-        page.get_by_label("Email", exact=True).fill("seeker@example.test")
-        page.get_by_label("Kata sandi", exact=True).fill("local-browser-pass")
-        page.get_by_role("button", name="Masuk", exact=True).tap()
-        expect(page.get_by_role("heading", name="Buat Laporan", exact=True)).to_be_visible()
+        email = page.get_by_label("Email", exact=True)
+        password = page.get_by_label("Kata sandi", exact=True)
+        email.fill("seeker@example.test")
+        password.fill("local-browser-pass")
+        expect(email).to_have_value("seeker@example.test")
+        expect(password).to_have_value("local-browser-pass")
+        visibility = page.get_by_role("button", name="Tampilkan kata sandi")
+        visibility.tap()
+        expect(password).to_have_attribute("type", "text")
+        visibility.tap()
+        expect(password).to_have_attribute("type", "password")
+        screenshot(page, f"masuk-{browser.browser_type.name}-320")
+        password.press("Enter")
+        try:
+            expect(page.get_by_role("heading", name="Buat Laporan", exact=True)).to_be_visible()
+        except AssertionError:
+            print("Login result:", page.locator("main h1, main .field-error").all_text_contents(), flush=True)
+            raise
         expect(tabs.get_by_role("link", name="Lapor")).to_have_attribute("aria-current", "page")
         screenshot(page, f"buat-laporan-{browser.browser_type.name}-320")
         tabs.get_by_role("link", name="Profil").tap()

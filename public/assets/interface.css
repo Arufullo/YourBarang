@@ -57,6 +57,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-v
 .page-container {
     max-width: 1256px;
     padding-inline: clamp(16px, 4vw, 44px);
+    padding-inline-start: max(clamp(16px, 4vw, 44px), calc(env(safe-area-inset-left, 0px) + 12px));
+    padding-inline-end: max(clamp(16px, 4vw, 44px), calc(env(safe-area-inset-right, 0px) + 12px));
 }
 
 main.page-container {
@@ -213,6 +215,9 @@ h1, .page-intro h1 { font-size: 2.25rem; line-height: 1.1; font-weight: 750; }
 }
 
 .auth-page h1 { margin-block-end: 20px; }
+.password-field { display: flex; align-items: stretch; gap: 6px; }
+.password-field .form-control { flex: 1; min-width: 0; }
+.password-field .btn { flex: none; padding-inline: 10px; }
 .back-link { display: inline-flex; align-items: center; min-height: 44px; }
 
 .listing-masthead .page-intro { margin-block: 0 20px; }
@@ -289,6 +294,7 @@ h1, .page-intro h1 { font-size: 2.25rem; line-height: 1.1; font-weight: 750; }
 .report-results-grid .report-card .photo-frame img { transition: transform 360ms var(--ease-out); }
 .report-results-grid .report-card-title { margin: 0 0 4px; font-size: 1.125rem; font-weight: 730; }
 .report-results-grid .report-card .card-body { padding: 14px; }
+.photo-frame { background: var(--neutral); }
 .report-card-area { display: flex; align-items: center; gap: 4px; }
 .report-card-area .interface-icon { width: 1.05rem; height: 1.05rem; margin-inline-start: -2px; }
 .photo-empty { display: grid; justify-items: center; gap: 5px; padding: 8px; text-align: center; }
@@ -369,7 +375,8 @@ h1, .page-intro h1 { font-size: 2.25rem; line-height: 1.1; font-weight: 750; }
         padding-block: env(safe-area-inset-top, 0px) 0;
     }
 
-    .desktop-destinations, .app-header .desktop-account, .app-header .desktop-create { display: none; }
+    .desktop-destinations, .app-header .header-actions > .desktop-account,
+    .app-header .header-actions > .desktop-create { display: none; }
     .app-header .header-actions { width: auto; }
     .header-inner .brand { min-height: 44px; font-size: 1.2rem; }
     .brand-mark { width: 34px; height: 34px; }
