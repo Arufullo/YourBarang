@@ -76,7 +76,7 @@
                 <div class="report-search-field">
                     <label class="visually-hidden" for="q">Cari nama barang atau lokasi</label>
                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
-                    <input class="form-control" type="search" form="report-filters" id="q" name="q" placeholder="Barang atau lokasi" value="{{ $filters['q'] ?? '' }}" maxlength="100" enterkeyhint="search">
+                    <input class="form-control" type="search" form="report-filters" id="q" name="q" placeholder="Barang / lokasi" value="{{ $filters['q'] ?? '' }}" maxlength="100" enterkeyhint="search">
                 </div>
                 <button class="btn btn-primary report-text-submit" type="submit" form="report-filters" aria-label="Cari">
                     <x-interface-icon class="search-submit-icon" name="search" />

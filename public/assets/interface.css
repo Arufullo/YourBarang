@@ -497,7 +497,8 @@ h1, .page-intro h1 { font-size: 2.25rem; line-height: 1.1; font-weight: 750; }
     .report-search-tools > .photo-search-trigger { gap: 5px; flex: 0 0 auto; padding-inline: 8px; }
     .photo-trigger-compact { display: inline; }
     .report-search-refine { margin-top: 3px; }
-    .report-search-field input { padding-inline-end: 7px; }
+    .report-search-field .icon { display: none; }
+    .report-search-field input { padding-inline: 10px 7px; }
 }
 
 @media (max-width: 350px) {
