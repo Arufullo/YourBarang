@@ -118,9 +118,10 @@ def check_suggestions(browser, width, capture=False):
         if capture:
             screenshot(page, f"saran-pasangan-{width}")
         navigation = page.get_by_role("navigation", name="Bagian Aktivitas Saya")
-        first = navigation.get_by_role("link", name="Saran", exact=True).bounding_box()
-        last = navigation.get_by_role("link", name="Notifikasi", exact=True).bounding_box()
-        assert abs(first["y"] - last["y"]) < 1, "Dashboard shortcuts should fit in one row"
+        shortcut_tops = navigation.evaluate(
+            "(nav) => [...nav.querySelectorAll('a')].map(link => link.getBoundingClientRect().top)"
+        )
+        assert max(shortcut_tops) - min(shortcut_tops) < 1, f"Dashboard shortcuts span multiple rows: {shortcut_tops}"
         navigation.get_by_role("link", name="Laporan", exact=True).click()
         expect(reports).to_be_focused()
         print(f"Suggestions, ordering and section navigation passed at {width}px.")
