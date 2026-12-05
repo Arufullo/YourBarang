@@ -285,13 +285,13 @@
     gap: 5px;
 }
 
-.report-results-grid .report-card h2,
+.report-results-grid .report-card-title,
 .report-results-grid .card-meta {
     white-space: normal;
     overflow-wrap: anywhere;
 }
 
-.report-results-grid .report-card h2 {
+.report-results-grid .report-card-title {
     font-size: clamp(.875rem, .85rem + .25vw, 1.0625rem);
 }
 

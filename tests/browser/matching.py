@@ -74,6 +74,7 @@ def check_search(browser, width, height, touch=False, mobile=False, capture=Fals
         expect(upload).to_be_focused()
         fits_viewport(page)
         if width < 575:
+            page.wait_for_function("document.querySelector('#photo-dialog').getAnimations().every(a => a.playState === 'finished')")
             box = dialog.bounding_box()
             assert box and abs(box["y"] + box["height"] - page.viewport_size["height"]) < 2, "Photo dialog should sit at the bottom on narrow screens"
         page.keyboard.press("Escape")
@@ -140,7 +141,7 @@ def check_suggestions(browser, width, capture=False):
         page = context.new_page()
         page.goto(f"{BASE}/masuk")
         page.get_by_label("Email").fill("seeker@example.test")
-        page.get_by_label("Kata sandi").fill("local-browser-pass")
+        page.get_by_label("Kata sandi", exact=True).fill("local-browser-pass")
         page.get_by_role("button", name="Masuk", exact=True).click()
         panel = page.get_by_role("region", name="Saran Pasangan")
         reports = page.get_by_role("heading", name="Laporan Saya")
@@ -171,6 +172,9 @@ def check_suggestions(browser, width, capture=False):
         panel.get_by_role("link", name="Hubungi pelapor").first.click()
         expect(page.get_by_role("heading", name="Pesan Privat")).to_be_visible()
         expect(page.locator("[data-live-chat]")).to_be_visible()
+        fits_viewport(page)
+        if capture:
+            screenshot(page, f"pesan-privat-{width}")
         print(f"Suggestions, section navigation and live chat entry passed at {width}px.")
 
 
@@ -178,6 +182,8 @@ def check_no_javascript(browser):
     with closing(browser.new_context(java_script_enabled=False, viewport={"width": 360, "height": 800})) as context:
         page = context.new_page()
         page.goto(f"{BASE}/")
+        tabs = page.get_by_role("navigation", name="Navigasi bawah")
+        expect(tabs.get_by_role("link", name="Jelajah")).to_have_attribute("aria-current", "page")
         page.locator("#photo-search-fallback > summary").click()
         page.get_by_label("Pilih Foto").set_input_files(PHOTO)
         page.get_by_text("Tambah hingga 2 foto (opsional)", exact=True).click()
@@ -190,14 +196,167 @@ def check_no_javascript(browser):
         print("Photo search and detail return passed without JavaScript.")
 
 
+def check_mobile_tabs(browser, reduced_motion):
+    with closing(browser.new_context(
+        viewport={"width": 320, "height": 640}, has_touch=True, is_mobile=True,
+        reduced_motion=reduced_motion,
+    )) as context:
+        page = context.new_page()
+        page.add_init_script("""(() => {
+            const animate = Element.prototype.animate;
+            window.tabLensMotionCount = 0;
+            Element.prototype.animate = function (...args) {
+                if (this.classList.contains('mobile-tab-lens')) window.tabLensMotionCount += 1;
+                return animate.apply(this, args);
+            };
+        })();""")
+        page.goto(f"{BASE}/")
+        tabs = page.get_by_role("navigation", name="Navigasi bawah")
+        explore = tabs.get_by_role("link", name="Jelajah")
+        found = tabs.get_by_role("link", name="Ketemu")
+        expect(page.locator(".desktop-account")).not_to_be_visible()
+        expect(explore).to_have_attribute("aria-current", "page")
+        assert tabs.get_by_role("link").count() == 5
+        for bounds in tabs.get_by_role("link").evaluate_all(
+            "(links) => links.map(link => ({width: link.offsetWidth, height: link.offsetHeight}))"
+        ):
+            assert bounds["width"] >= 44 and bounds["height"] >= 44, "A tab touch target is too small"
+
+        found.tap()
+        expect(found).to_have_attribute("aria-current", "page")
+        expect(page.get_by_role("heading", name="Barang Ketemu", exact=True)).to_be_visible()
+        assert page.evaluate("window.tabLensMotionCount") == (0 if reduced_motion == "reduce" else 1)
+        page.go_back()
+        expect(explore).to_have_attribute("aria-current", "page")
+
+        tabs.get_by_role("link", name="Lapor").tap()
+        expect(page.get_by_role("heading", name="Masuk ke YourBarang")).to_be_visible()
+        email = page.get_by_label("Email", exact=True)
+        password = page.get_by_label("Kata sandi", exact=True)
+        email.fill("seeker@example.test")
+        password.fill("local-browser-pass")
+        expect(email).to_have_value("seeker@example.test")
+        expect(password).to_have_value("local-browser-pass")
+        visibility = page.get_by_role("button", name="Tampilkan kata sandi")
+        visibility.tap()
+        expect(password).to_have_attribute("type", "text")
+        visibility.tap()
+        expect(password).to_have_attribute("type", "password")
+        screenshot(page, f"masuk-{browser.browser_type.name}-320")
+        with page.expect_response(lambda response: response.request.method == "POST" and urlsplit(response.url).path == "/masuk") as submitted:
+            password.press("Enter")
+        assert submitted.value.status == 302, f"Expected login redirect, received HTTP {submitted.value.status}"
+        expect(page.get_by_role("heading", name="Buat Laporan", exact=True)).to_be_visible()
+        expect(tabs.get_by_role("link", name="Lapor")).to_have_attribute("aria-current", "page")
+        screenshot(page, f"buat-laporan-{browser.browser_type.name}-320")
+        tabs.get_by_role("link", name="Profil").tap()
+        expect(tabs.get_by_role("link", name="Profil")).to_have_attribute("aria-current", "page")
+        expect(page.get_by_role("heading", name="Profil Akun", exact=True)).to_be_visible()
+        fits_viewport(page)
+        screenshot(page, f"profil-{browser.browser_type.name}-320")
+        explore.tap()
+        page.locator(".report-card").filter(has_text="Botol biru temuan").tap()
+        page.get_by_role("link", name="Ajukan Klaim", exact=True).tap()
+        expect(page.get_by_role("button", name="Kirim Klaim")).to_be_enabled()
+        expect(tabs.get_by_role("link", name="Aktivitas")).to_have_attribute("aria-current", "page")
+        fits_viewport(page)
+        screenshot(page, f"klaim-{browser.browser_type.name}-320")
+        print(f"Mobile tabs, touch targets and back navigation passed on {browser.browser_type.name} with {reduced_motion} motion.")
+
+
+def check_admin(browser, width):
+    with closing(browser.new_context(viewport={"width": width, "height": 800}, has_touch=width < 600)) as context:
+        page = context.new_page()
+        page.goto(f"{BASE}/admin/akun")
+        page.get_by_label("Email", exact=True).fill("admin@example.test")
+        page.get_by_label("Kata sandi", exact=True).fill("local-browser-pass")
+        page.get_by_role("button", name="Masuk", exact=True).click()
+        expect(page.get_by_role("heading", name="Kelola Akun")).to_be_visible()
+        navigation = page.get_by_role("navigation", name="Panel admin")
+        expect(navigation.get_by_role("link", name="Akun", exact=True)).to_have_attribute("aria-current", "page")
+        mobile_tabs = page.get_by_role("navigation", name="Navigasi bawah")
+        if width < 768:
+            expect(mobile_tabs.get_by_role("link", name="Profil")).to_have_attribute("aria-current", "page")
+        else:
+            expect(mobile_tabs).not_to_be_visible()
+        fits_viewport(page)
+        screenshot(page, f"admin-akun-{width}")
+        navigation.get_by_role("link", name="Moderasi Forum").click()
+        expect(page.get_by_role("heading", name="Moderasi Forum")).to_be_visible()
+        fits_viewport(page)
+        print(f"Admin and moderation navigation passed at {width}px.")
+
+
+def check_lens_gesture(browser):
+    video_options = {}
+    if SCREENSHOTS:
+        video_options = {
+            "record_video_dir": str(SCREENSHOTS.parent / "yourbarang-motion-recordings"),
+            "record_video_size": {"width": 390, "height": 800},
+        }
+    with closing(browser.new_context(
+        viewport={"width": 390, "height": 800}, has_touch=True, is_mobile=True,
+        **video_options,
+    )) as context:
+        page = context.new_page()
+        video = page.video
+        page.goto(f"{BASE}/")
+        tabs = page.get_by_role("navigation", name="Navigasi bawah")
+        explore = tabs.get_by_role("link", name="Jelajah")
+        found = tabs.get_by_role("link", name="Ketemu")
+        origin = explore.bounding_box()
+        destination = found.bounding_box()
+        start = origin["x"] + origin["width"] / 2
+        end = destination["x"] + destination["width"] / 2
+        y = origin["y"] + origin["height"] / 2
+        session = context.new_cdp_session(page)
+
+        def touch(action, x=None):
+            points = [{"x": x, "y": y, "id": 1}] if x is not None else []
+            session.send("Input.dispatchTouchEvent", {"type": action, "touchPoints": points})
+
+        touch("touchStart", start)
+        touch("touchMove", start + (end - start) * .46)
+        expect(tabs).to_have_attribute("data-lens-dragging", "")
+        page.wait_for_function("""() => {
+            const preview = Number(document.querySelector('.mobile-tabs').style.getPropertyValue('--tab-preview'));
+            return preview > 0 && preview < 1;
+        }""")
+        expect(explore).to_have_attribute("aria-current", "page")
+        screenshot(page, "tab-sedang-digeser")
+        touch("touchCancel")
+        expect(tabs).not_to_have_attribute("data-lens-dragging", "")
+        expect(explore).to_have_attribute("aria-current", "page")
+
+        touch("touchStart", start)
+        touch("touchMove", start + (end - start) * .46)
+        expect(tabs).to_have_attribute("data-lens-dragging", "")
+        touch("touchMove", end)
+        page.wait_for_function("Number(document.querySelector('.mobile-tabs').style.getPropertyValue('--tab-preview')) > .8")
+        touch("touchEnd")
+        expect(page.get_by_role("heading", name="Barang Ketemu", exact=True)).to_be_visible()
+        expect(found).to_have_attribute("aria-current", "page")
+        screenshot(page, "tab-ketemu-setelah-digeser")
+
+    if video and SCREENSHOTS:
+        video.save_as(SCREENSHOTS / "geser-tab-bar.webm")
+    print("Chromium touch drag, cancellation, and navigation on release passed at 390px.")
+
+
 with sync_playwright() as playwright:
-    with closing(playwright.chromium.launch()) as chromium:
+    with closing(playwright.chromium.launch()) as chromium, closing(playwright.webkit.launch()) as webkit:
+        # The guest rate limiter shares a bucket across logins and photo uploads on loopback.
+        # Start with login flows, which have a lower limit than uploads.
+        check_suggestions(chromium, 360, capture=True)
+        check_suggestions(chromium, 1280, capture=True)
+        check_mobile_tabs(chromium, "reduce")
+        check_admin(chromium, 360)
+        check_admin(chromium, 1280)
+        check_mobile_tabs(webkit, "no-preference")
+        check_lens_gesture(chromium)
         check_search(chromium, 320, 568, touch=True, mobile=True)
         check_search(chromium, 360, 800, touch=True, mobile=True)
         check_search(chromium, 768, 900)
         check_search(chromium, 1280, 900, capture=True)
-        check_suggestions(chromium, 360, capture=True)
-        check_suggestions(chromium, 1280, capture=True)
         check_no_javascript(chromium)
-    with closing(playwright.webkit.launch()) as webkit:
         check_search(webkit, 390, 844, touch=True, mobile=True, capture=True)
