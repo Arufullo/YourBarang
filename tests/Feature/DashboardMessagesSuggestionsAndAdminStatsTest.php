@@ -15,6 +15,38 @@ class DashboardMessagesSuggestionsAndAdminStatsTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
+    public function test_notification_preview_is_private_and_supports_marking_notifications_without_navigation(): void
+    {
+        $sender = User::factory()->create(['name' => 'Pengirim']);
+        $recipient = User::factory()->create();
+        $preview = route('notifications.preview');
+        $this->getJson($preview)->assertUnauthorized();
+
+        for ($number = 1; $number <= 9; $number++) {
+            $this->travel(1)->second();
+            $message = Message::create([
+                'sender_id' => $sender->id,
+                'recipient_id' => $recipient->id,
+                'body' => "Notifikasi contoh [$number].",
+            ]);
+            $recipient->notify(new MessageReceived($message, $sender->name));
+        }
+
+        $latest = $recipient->notifications()->firstOrFail();
+        $read = route('notifications.read', $latest->id);
+        $this->actingAs($sender)->get($preview)->assertOk()->assertDontSee('Notifikasi contoh');
+        $this->patchJson($read)->assertNotFound();
+        $this->actingAs($recipient)->get($preview)->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee('data-notification-preview="9"', false)
+            ->assertSeeInOrder(['Notifikasi contoh [9].', 'Notifikasi contoh [2].'])
+            ->assertDontSee('Notifikasi contoh [1].');
+        $this->patchJson($read)->assertNoContent();
+        $this->get($preview)->assertOk()->assertSee('data-notification-preview="8"', false);
+        $this->postJson(route('notifications.readAll'))->assertNoContent();
+        $this->get($preview)->assertOk()->assertSee('data-notification-preview="0"', false);
+    }
+
     public function test_dashboard_messages_and_read_notifications_flow(): void
     {
         $sender = User::factory()->create(['name' => 'Ahid Pengirim']);

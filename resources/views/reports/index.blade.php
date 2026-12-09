@@ -46,9 +46,15 @@
         ]);
     @endphp
 
-    <header class="page-intro">
-        <h1>{{ $pageTitle }}</h1>
-        <p>{{ $pageSubtitle }}</p>
+    <header class="page-intro report-list-intro">
+        <div>
+            <h1>{{ $pageTitle }}</h1>
+            <p>{{ $pageSubtitle }}</p>
+        </div>
+        <a class="btn btn-primary" href="{{ route('reports.create') }}">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Buat Laporan
+        </a>
     </header>
 
     <section class="report-search" aria-label="Pencarian laporan">

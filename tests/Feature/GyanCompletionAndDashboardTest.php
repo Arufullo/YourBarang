@@ -250,7 +250,10 @@ class GyanCompletionAndDashboardTest extends TestCase
             ->assertOk()
             ->assertSee('Profil Akun')
             ->assertSee($user->email)
-            ->assertSee('Laporan Profil Saya');
+            ->assertSee('Ubah Nama Akun')
+            ->assertSee('Ubah Kata Sandi');
+
+        $this->get(route('dashboard'))->assertOk()->assertSee('Laporan Profil Saya');
 
         $this->actingAs($user)
             ->patch(route('profile.update'), ['name' => 'Muhammad Gyan Kaushal'])
