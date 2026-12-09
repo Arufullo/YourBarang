@@ -356,6 +356,8 @@ class ReportController extends Controller
         $bySimilarity = $request->query('urutan_saran') === 'kemiripan';
 
         return view('dashboard', [
+            'user' => $user,
+            'stats' => $user->accountStats(),
             'matches' => $matches->forUser($user->id, $bySimilarity),
             'matchesBySimilarity' => $bySimilarity,
             ...$inbox,

@@ -1,28 +1,8 @@
-@extends('layout')
+@extends('account-layout')
 
 @section('title', 'Aktivitas Saya')
 
-@section('content')
-    <header class="page-intro dashboard-intro">
-        <div>
-            <h1>Aktivitas Saya</h1>
-            <p>{{ auth()->user()->name }}</p>
-        </div>
-        <div class="dashboard-account-actions">
-            <a class="btn btn-outline-secondary" href="{{ route('profile.show') }}">Profil Akun</a>
-            @can('archive-reports')
-                <a class="btn btn-outline-secondary" href="{{ route('admin.completions.index') }}">Verifikasi Selesai</a>
-                <a class="btn btn-outline-secondary" href="{{ route('admin.disputes.index') }}">Sengketa Klaim</a>
-                <a class="btn btn-outline-secondary" href="{{ route('admin.reports.index') }}">Kelola Barang Ketemu</a>
-                <a class="btn btn-outline-secondary" href="{{ route('admin.moderation.index') }}">Moderasi Forum</a>
-            @endcan
-            <form method="post" action="{{ route('logout') }}">
-                @csrf
-                <button class="btn btn-outline-secondary">Keluar</button>
-            </form>
-        </div>
-    </header>
-
+@section('account-content')
     <nav class="dashboard-jumps" aria-label="Bagian Aktivitas Saya">
         <a href="#saran">Saran</a>
         <a href="#my-reports">Laporan</a>

@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Claim;
-use App\Models\Report;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -17,15 +15,7 @@ class ProfileController extends Controller
 
         return view('profile', [
             'user' => $user,
-            'stats' => [
-                'total_reports' => $user->reports()->count(),
-                'lost_open' => $user->reports()->where('kind', Report::LOST)->whereIn('status', Report::OPEN)->count(),
-                'found_open' => $user->reports()->where('kind', Report::FOUND)->whereIn('status', Report::OPEN)->count(),
-                'completed_reports' => $user->reports()->where('status', Report::COMPLETED)->count(),
-                'claims_submitted' => Claim::where('claimant_id', $user->id)->count(),
-                'claims_received' => Claim::whereHas('foundReport', fn ($query) => $query->where('user_id', $user->id))->count(),
-            ],
-            'recentReports' => $user->reports()->with('area', 'category')->latest('id')->limit(5)->get(),
+            'stats' => $user->accountStats(),
         ]);
     }
 

@@ -14,26 +14,60 @@
     <a class="skip-link" href="#main">Lewati ke konten</a>
     <header class="app-header">
         <nav class="container-fluid page-container header-inner" aria-label="Navigasi utama">
-            <a class="brand" href="{{ route('reports.index') }}">YourBarang</a>
+            @auth
+                <a class="header-home" href="{{ route('reports.index') }}">Beranda</a>
+            @else
+                <a class="brand" href="{{ route('reports.index') }}">YourBarang</a>
+            @endauth
             <div class="header-actions">
                 @auth
-                    <a href="{{ route('profile.show') }}" @if (request()->routeIs('profile.*')) aria-current="page" @endif>Profil</a>
                     @php($notificationCount = $unreadNotificationsCount ?? auth()->user()->unreadNotifications()->count())
-                    <div class="header-activity">
-                        <a href="{{ route('dashboard') }}" @if (request()->routeIs('dashboard')) aria-current="page" @endif>Aktivitas Saya</a>
-                        <a class="icon-button header-bell" href="{{ route('dashboard').'#notifications' }}"
-                           data-notification-bell="{{ route('notifications.unreadCount') }}"
-                           aria-label="{{ $notificationCount ? "Notifikasi, $notificationCount belum dibaca" : 'Notifikasi' }}"
-                           title="Notifikasi">
+                    <details class="header-notifications" data-header-disclosure data-notification-panel="{{ route('notifications.preview') }}">
+                        <summary class="icon-button header-bell"
+                                 data-notification-bell="{{ route('notifications.unreadCount') }}"
+                                 aria-label="{{ $notificationCount ? "Notifikasi, $notificationCount belum dibaca" : 'Notifikasi' }}"
+                                 title="Notifikasi">
                             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg>
                             <span class="header-bell-badge" data-notification-indicator aria-hidden="true" @if (! $notificationCount) hidden @endif></span>
-                        </a>
-                        <span class="visually-hidden" role="status" data-notification-announcement></span>
-                    </div>
+                        </summary>
+                        <section class="notification-panel" aria-labelledby="notification-panel-title">
+                            <h2 id="notification-panel-title" tabindex="-1">Notifikasi</h2>
+                            <p class="notification-panel-status" data-notification-status role="status"></p>
+                            <div class="notification-panel-content" data-notification-content></div>
+                            <a class="notification-panel-all" href="{{ route('dashboard').'#notifications' }}">Lihat semua notifikasi</a>
+                        </section>
+                    </details>
+                    <span class="visually-hidden" role="status" data-notification-announcement></span>
+                    <details class="header-profile" id="header-profile" data-header-disclosure>
+                        <summary aria-label="Menu akun">
+                            <span class="profile-initial" aria-hidden="true">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span>
+                            <svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                        </summary>
+                        <div class="profile-dropdown">
+                            <div class="profile-dropdown-brand">
+                                <img src="{{ asset('assets/favicon.svg') }}" width="24" height="24" alt="">
+                                YourBarang
+                            </div>
+                            <a href="{{ route('profile.show') }}" @if (request()->routeIs('profile.*')) aria-current="page" @endif>
+                                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2H5Z"/></svg>
+                                Profil
+                            </a>
+                            <a href="{{ route('dashboard') }}" @if (request()->routeIs('dashboard')) aria-current="page" @endif>
+                                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h4"/></svg>
+                                Aktivitas Saya
+                            </a>
+                            <form method="post" action="{{ route('logout') }}">
+                                @csrf
+                                <button type="submit">
+                                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5m5-13 5 5-5 5m-6-5h11"/></svg>
+                                    Keluar
+                                </button>
+                            </form>
+                        </div>
+                    </details>
                 @else
                     <a href="{{ route('login') }}">Masuk</a>
                 @endauth
-                <a class="btn btn-primary" href="{{ route('reports.create') }}">Buat Laporan</a>
             </div>
         </nav>
     </header>
@@ -58,6 +92,21 @@
     </footer>
     @auth
         <script src="{{ asset('assets/live-chat.js') }}" defer></script>
+        <script>
+            document.querySelectorAll('[data-header-disclosure]').forEach((disclosure) => {
+                const closeOutside = (event) => {
+                    if (disclosure.open && !disclosure.contains(event.target)) disclosure.open = false;
+                };
+                document.addEventListener('click', closeOutside);
+                document.addEventListener('focusin', closeOutside);
+                disclosure.addEventListener('keydown', (event) => {
+                    if (event.key !== 'Escape' || !disclosure.open) return;
+                    event.preventDefault();
+                    disclosure.open = false;
+                    disclosure.querySelector('summary').focus();
+                });
+            });
+        </script>
     @endauth
     @stack('scripts')
 </body>

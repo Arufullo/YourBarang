@@ -13,6 +13,27 @@ class GraceAccountAndAdminDataTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
+    public function test_profile_and_activity_share_account_stats_and_keep_their_own_content(): void
+    {
+        $user = User::factory()->create(['name' => 'Anggota Kampus']);
+        $report = Report::factory()->lost()->for($user, 'owner')->create(['title' => 'Dompet hilang milik saya']);
+        Report::factory()->create();
+        $this->actingAs($user);
+
+        $profile = $this->get(route('profile.show'))->assertOk()
+            ->assertSeeInOrder(['Anggota Kampus', 'Total Laporan', 'Barang Ketemu', 'Klaim Diajukan', 'Klaim Masuk', 'Navigasi akun', 'Ubah Nama Akun', 'Ubah Kata Sandi'])
+            ->assertDontSee('Laporan Terbaru Saya')
+            ->assertDontSee($report->title);
+        $activity = $this->get(route('dashboard'))->assertOk()
+            ->assertSeeInOrder(['Anggota Kampus', 'Total Laporan', 'Navigasi akun', 'Laporan Saya', $report->title])
+            ->assertSee('Klaim dan Pengambilan')
+            ->assertDontSee('Laporan Terbaru Saya')
+            ->assertDontSee('Ubah Nama Akun');
+
+        $this->assertSame(1, $profile->viewData('stats')['total_reports']);
+        $this->assertSame($profile->viewData('stats'), $activity->viewData('stats'));
+    }
+
     public function test_login_and_registration_offer_password_visibility(): void
     {
         $this->get(route('login'))->assertOk()->assertSee('aria-controls="password"', false);

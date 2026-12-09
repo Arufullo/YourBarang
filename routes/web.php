@@ -43,6 +43,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/pesan/pengguna/{peer}', [MessageController::class, 'direct'])->whereNumber('peer')->name('messages.direct');
     Route::patch('/pesan/{message}/baca', [MessageController::class, 'markRead'])->whereNumber('message')->name('messages.read');
     Route::get('/notifikasi/belum-dibaca', [NotificationController::class, 'unreadCount'])->name('notifications.unreadCount');
+    Route::get('/notifikasi/ringkas', [NotificationController::class, 'preview'])->name('notifications.preview');
     Route::patch('/notifikasi/{notification}/baca', [NotificationController::class, 'markRead'])->name('notifications.read');
     Route::post('/notifikasi/baca-semua', [NotificationController::class, 'markAllRead'])->name('notifications.readAll');
     Route::get('/laporan/buat', [ReportController::class, 'create'])->name('reports.create');

@@ -207,6 +207,59 @@ function updateNotificationBell(count) {
     document.querySelector('[data-notification-announcement]').textContent = count > 0 ? label : 'Semua notifikasi sudah dibaca';
 }
 
+const notificationPanel = document.querySelector('[data-notification-panel]');
+if (notificationPanel) {
+    const content = notificationPanel.querySelector('[data-notification-content]');
+    const status = notificationPanel.querySelector('[data-notification-status]');
+    let busy = false;
+
+    async function refreshPreview() {
+        const response = await chatRequest(notificationPanel.dataset.notificationPanel);
+        if (!response.ok || response.redirected) throw new Error('Could not load notification preview');
+        const preview = parseChat(await response.text()).querySelector('[data-notification-preview]');
+        if (!preview) throw new Error('Missing notification preview');
+        content.replaceChildren(preview);
+        updateNotificationBell(Number(preview.dataset.notificationPreview));
+    }
+
+    notificationPanel.addEventListener('toggle', async () => {
+        if (!notificationPanel.open || busy) return;
+        busy = true;
+        content.replaceChildren();
+        status.textContent = 'Memuat notifikasi…';
+        try {
+            await refreshPreview();
+            status.textContent = '';
+        } catch {
+            status.textContent = 'Notifikasi gagal dimuat. Tutup dan buka kembali untuk mencoba lagi.';
+        } finally {
+            busy = false;
+        }
+    });
+
+    content.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (busy) return;
+        busy = true;
+        const button = event.submitter;
+        if (button) button.disabled = true;
+        status.textContent = '';
+        try {
+            const response = await chatRequest(event.target.action, { method: 'POST', body: new FormData(event.target) });
+            if (response.status !== 204) throw new Error('Could not mark notification read');
+            if (notificationPanel.open && (!button || document.activeElement === button || document.activeElement === document.body)) {
+                notificationPanel.querySelector('h2').focus({ preventScroll: true });
+            }
+            await refreshPreview();
+        } catch {
+            status.textContent = 'Daftar gagal diperbarui. Buka ulang untuk melihat status terbaru.';
+        } finally {
+            if (button) button.disabled = false;
+            busy = false;
+        }
+    });
+}
+
 const inbox = document.querySelector('[data-live-inbox]');
 if (inbox) {
     const replace = (current, next) => {
