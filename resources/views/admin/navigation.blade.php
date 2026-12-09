@@ -1,4 +1,4 @@
-<nav class="admin-sections mb-4" aria-label="Panel admin">
+<nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Panel admin">
     @foreach ([
         ['admin.reports.index', [], 'Barang Ketemu'],
         ['admin.completions.index', [], 'Verifikasi Selesai'],

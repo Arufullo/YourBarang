@@ -17,18 +17,17 @@
             @endif
             <div class="field-group">
                 <label class="form-label" for="email">Email</label>
-                <input class="form-control" id="email" type="email" name="email" value="{{ old('email') }}" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="255"
+                <input class="form-control" id="email" type="email" name="email" value="{{ old('email') }}" autocomplete="email" required maxlength="255"
                     @error('email') aria-invalid="true" aria-describedby="email-error" @enderror>
                 <x-field-error name="email" />
             </div>
             <div class="field-group">
                 <label class="form-label" for="password">Kata sandi</label>
-                <div class="password-field">
-                    <input class="form-control" id="password" type="password" name="password" autocomplete="{{ $register ? 'new-password' : 'current-password' }}" enterkeyhint="{{ $register ? 'next' : 'go' }}" required maxlength="72" @if ($register) minlength="8" @endif
+                <div class="d-flex flex-wrap gap-2">
+                    <input class="form-control flex-grow-1 w-auto" id="password" type="password" name="password" autocomplete="{{ $register ? 'new-password' : 'current-password' }}" required maxlength="72" @if ($register) minlength="8" @endif
                         @error('password') aria-invalid="true" aria-describedby="password-error" @enderror>
                     <button class="btn btn-outline-secondary" id="password-visibility" type="button" hidden
-                        aria-label="Tampilkan kata sandi" aria-pressed="false"
-                        aria-controls="{{ $register ? 'password password_confirmation' : 'password' }}">Lihat</button>
+                        aria-controls="{{ $register ? 'password password_confirmation' : 'password' }}">Tampilkan kata sandi</button>
                 </div>
                 <x-field-error name="password" />
             </div>
