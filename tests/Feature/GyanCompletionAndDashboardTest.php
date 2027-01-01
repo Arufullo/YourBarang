@@ -235,6 +235,176 @@ class GyanCompletionAndDashboardTest extends TestCase
         $this->assertSame(Claim::PENDING, $claim->fresh()->status);
     }
 
+    public function test_claimant_cannot_submit_duplicate_claim_while_previous_claim_is_under_review(): void
+    {
+        $finder = User::factory()->create();
+        $claimant = User::factory()->create();
+        $found = Report::factory()->found()->for($finder, 'owner')->create();
+
+        Claim::factory()->for($found, 'foundReport')->for($claimant, 'claimant')->create([
+            'status' => Claim::UNDER_REVIEW,
+            'reason' => 'Bukti kurang lengkap.',
+            'dispute_reason' => 'Saya mengajukan peninjauan ulang.',
+        ]);
+
+        $this->actingAs($claimant)
+            ->post(route('claims.store', $found), [
+                'evidence' => 'Mencoba mengirim klaim ganda saat sengketa masih berjalan.',
+            ])
+            ->assertConflict();
+
+        $this->assertSame(1, Claim::where('found_report_id', $found->id)->where('claimant_id', $claimant->id)->count());
+    }
+
+    public function test_completing_handover_also_rejects_competing_claims_under_review(): void
+    {
+        $finder = User::factory()->create();
+        $winner = User::factory()->create();
+        $rival = User::factory()->create();
+        $found = Report::factory()->found()->for($finder, 'owner')->create(['status' => Report::PENDING]);
+
+        $approvedClaim = Claim::factory()->for($found, 'foundReport')->for($winner, 'claimant')->create([
+            'status' => Claim::APPROVED,
+            'reason' => null,
+        ]);
+        $disputedRival = Claim::factory()->for($found, 'foundReport')->for($rival, 'claimant')->create([
+            'status' => Claim::UNDER_REVIEW,
+            'reason' => 'Bukti kurang cocok.',
+            'dispute_reason' => 'Saya yakin ini barang saya.',
+        ]);
+        $schedule = Handover::factory()->for($approvedClaim)->create([
+            'proposer_id' => $finder->id,
+            'accepted_at' => now(),
+            'finder_confirmed_at' => now(),
+            'claimant_confirmed_at' => null,
+        ]);
+
+        $this->actingAs($winner)
+            ->patch(route('handovers.update', [$approvedClaim, $schedule]), ['action' => 'confirm'])
+            ->assertRedirect(route('claims.show', $approvedClaim));
+
+        $this->assertSame(Report::COMPLETED, $found->fresh()->status);
+        $this->assertSame(Claim::REJECTED, $disputedRival->fresh()->status);
+        $this->assertSame('Barang sudah diserahkan.', $disputedRival->fresh()->reason);
+    }
+
+    public function test_resolving_rejected_claim_dispute_does_not_release_report_held_by_another_approved_claim(): void
+    {
+        $finder = User::factory()->create();
+        $approvedClaimant = User::factory()->create();
+        $rejectedClaimant = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $found = Report::factory()->found()->for($finder, 'owner')->create(['status' => Report::PENDING]);
+        Claim::factory()->for($found, 'foundReport')->for($approvedClaimant, 'claimant')->create([
+            'status' => Claim::APPROVED,
+            'reason' => null,
+        ]);
+        $disputedRejected = Claim::factory()->for($found, 'foundReport')->for($rejectedClaimant, 'claimant')->create([
+            'status' => Claim::UNDER_REVIEW,
+            'reason' => 'Ciri tidak sesuai.',
+            'dispute_reason' => 'Mohon ditinjau ulang oleh admin.',
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.disputes.resolve', $disputedRejected), [
+                'decision' => 'reject',
+                'reason' => 'Bukti tetap tidak sesuai dengan barang temuan.',
+            ])
+            ->assertRedirect(route('admin.disputes.index'));
+
+        $this->assertSame(Claim::REJECTED, $disputedRejected->fresh()->status);
+        $this->assertSame(Report::PENDING, $found->fresh()->status);
+    }
+
+    public function test_single_handover_confirmation_does_not_trigger_admin_completion_queue(): void
+    {
+        $finder = User::factory()->create();
+        $claimant = User::factory()->create();
+        $found = Report::factory()->found()->for($finder, 'owner')->create(['status' => Report::PENDING]);
+
+        $claim = Claim::factory()->for($found, 'foundReport')->for($claimant, 'claimant')->create([
+            'status' => Claim::APPROVED,
+            'reason' => null,
+        ]);
+        $schedule = Handover::factory()->for($claim)->create([
+            'proposer_id' => $finder->id,
+            'accepted_at' => now(),
+            'finder_confirmed_at' => null,
+            'claimant_confirmed_at' => null,
+        ]);
+
+        $this->actingAs($finder)
+            ->patch(route('handovers.update', [$claim, $schedule]), ['action' => 'confirm'])
+            ->assertRedirect(route('claims.show', $claim));
+
+        $found->refresh();
+        $this->assertSame(Report::PENDING, $found->status);
+        $this->assertNull($found->completion_requested_at);
+    }
+
+    public function test_lost_report_owner_can_open_claim_from_linked_found_report_with_preselected_lost_report(): void
+    {
+        $finder = User::factory()->create();
+        $seeker = User::factory()->create();
+        $lost = Report::factory()->lost()->for($seeker, 'owner')->create(['title' => 'Dompet Hilang Tautan']);
+        $found = Report::factory()->found()->for($finder, 'owner')->create(['title' => 'Dompet Temuan Tautan']);
+        $found->linkTo($lost);
+
+        $expectedUrl = route('claims.create', [$found, 'laporan_hilang' => $lost->id]);
+
+        $this->actingAs($seeker)
+            ->get(route('reports.show', $lost))
+            ->assertOk()
+            ->assertSee($expectedUrl, false);
+
+        $this->actingAs($seeker)
+            ->get($expectedUrl)
+            ->assertOk()
+            ->assertSee('value="'.$lost->id.'" selected', false);
+    }
+
+    public function test_admin_reviewing_disputed_claim_sees_private_messages_readonly_history_attachment_and_full_navigation(): void
+    {
+        $finder = User::factory()->create();
+        $claimant = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $found = Report::factory()->found()->for($finder, 'owner')->create();
+        $claim = Claim::factory()->for($found, 'foundReport')->for($claimant, 'claimant')->create([
+            'status' => Claim::UNDER_REVIEW,
+            'attachment' => 'claims/bukti.jpg',
+            'reason' => 'Bukti awal belum meyakinkan.',
+            'dispute_reason' => 'Saya lampirkan foto tambahan.',
+            'disputed_by' => $claimant->id,
+            'disputed_at' => now(),
+        ]);
+
+        \App\Models\Message::factory()->create([
+            'sender_id' => $claimant->id,
+            'recipient_id' => $finder->id,
+            'claim_id' => $claim->id,
+            'report_id' => null,
+            'body' => 'Ini isi percakapan privat untuk peninjauan admin.',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.disputes.index'))
+            ->assertOk()
+            ->assertSee('Lihat lampiran bukti privat')
+            ->assertSee('Akun')
+            ->assertSee('Kategori')
+            ->assertSee('Area');
+
+        $this->actingAs($admin)
+            ->get(route('claims.show', $claim))
+            ->assertOk()
+            ->assertSee('Riwayat Klaim')
+            ->assertSee('Sengketa diajukan')
+            ->assertSee('Percakapan Privat (Peninjauan Admin)')
+            ->assertSee('Ini isi percakapan privat untuk peninjauan admin.')
+            ->assertDontSee('Kirim pesan');
+    }
+
     public function test_user_can_view_and_update_account_profile_and_password(): void
     {
         $user = User::factory()->create([

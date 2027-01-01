@@ -25,7 +25,7 @@
                     <select class="form-select" id="lost_report_id" name="lost_report_id">
                         <option value="">Tanpa laporan terkait</option>
                         @foreach ($lostReports as $lost)
-                            <option value="{{ $lost->id }}" @selected(old('lost_report_id') == $lost->id)>{{ $lost->title }}</option>
+                            <option value="{{ $lost->id }}" @selected(old('lost_report_id', $selectedLostReportId ?? null) == $lost->id)>{{ $lost->title }}</option>
                         @endforeach
                     </select>
                 </div>

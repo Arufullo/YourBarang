@@ -140,6 +140,40 @@
                 @endif
             </section>
         @endif
-        @include('messages.conversation', ['claimId' => $claim->id, 'chatReport' => $claim->foundReport])
+        <section class="panel mt-4" aria-labelledby="claim-history">
+            <h2 id="claim-history">Riwayat Klaim</h2>
+            <ul class="mb-0">
+                <li>Klaim diajukan · <x-wib-time :date="$claim->created_at" /> · {{ $claim->claimant->name }}</li>
+                @if ($claim->disputed_at)
+                    <li>Sengketa diajukan · <x-wib-time :date="$claim->disputed_at" /> · {{ $claim->disputer?->name ?? 'Pihak terkait' }}@if ($claim->dispute_reason) — {{ $claim->dispute_reason }}@endif</li>
+                @endif
+                @if ($claim->reviewed_at)
+                    <li>Keputusan Peninjauan Admin ({{ $claim->status }}) · <x-wib-time :date="$claim->reviewed_at" /> · {{ $claim->reviewer?->name ?? 'Admin' }}@if ($claim->reason) — {{ $claim->reason }}@endif</li>
+                @elseif (in_array($claim->status, [App\Models\Claim::APPROVED, App\Models\Claim::REJECTED], true))
+                    <li>Keputusan Penemu ({{ $claim->status }}) · <x-wib-time :date="$claim->updated_at" /> · {{ $claim->foundReport->owner->name }}@if ($claim->reason) — {{ $claim->reason }}@endif</li>
+                @endif
+            </ul>
+        </section>
+        @if ($isAdminReviewer ?? false)
+            <section class="panel mt-4" id="percakapan" aria-labelledby="chat-heading">
+                <h2 id="chat-heading">Percakapan Privat (Peninjauan Admin)</h2>
+                @if ($messages->isEmpty())
+                    <p class="text-muted mb-0">Belum ada percakapan privat pada klaim ini.</p>
+                @else
+                    <ul class="list-unstyled mb-0">
+                        @foreach ($messages->getCollection()->reverse() as $message)
+                            <li class="border-bottom pb-2 mb-2">
+                                <strong>{{ $message->sender->name }}</strong>
+                                <small class="text-muted">· <x-wib-time :date="$message->created_at" /></small>
+                                <p class="mb-0 mt-1">{{ $message->body }}</p>
+                            </li>
+                        @endforeach
+                    </ul>
+                    {{ $messages->links() }}
+                @endif
+            </section>
+        @else
+            @include('messages.conversation', ['claimId' => $claim->id, 'chatReport' => $claim->foundReport])
+        @endif
     </section>
 @endsection

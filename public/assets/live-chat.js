@@ -200,6 +200,8 @@ if (chat) {
 
 const bell = document.querySelector('[data-notification-bell]');
 function updateNotificationBell(count) {
+    const readAll = document.querySelector('[data-notification-read-all]');
+    if (readAll) readAll.hidden = count === 0;
     const label = count > 0 ? 'Notifikasi, ' + count + ' belum dibaca' : 'Notifikasi';
     if (bell.getAttribute('aria-label') === label) return;
     bell.setAttribute('aria-label', label);
@@ -237,7 +239,7 @@ if (notificationPanel) {
         }
     });
 
-    content.addEventListener('submit', async (event) => {
+    notificationPanel.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (busy) return;
         busy = true;

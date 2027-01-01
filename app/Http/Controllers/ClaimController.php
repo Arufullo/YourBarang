@@ -24,10 +24,14 @@ class ClaimController extends Controller
     public function create(Request $request, Report $report): View
     {
         $this->ensureClaimable($report, $request->user());
+        $lostReports = $request->user()->reports()->visible()->where('kind', Report::LOST)->where('status', Report::ACTIVE)->latest('id')->get();
+        $requestedLostId = $request->integer('laporan_hilang');
+        $selectedLostReportId = $lostReports->contains('id', $requestedLostId) ? $requestedLostId : null;
 
         return view('claims.create', [
             'report' => $report,
-            'lostReports' => $request->user()->reports()->visible()->where('kind', Report::LOST)->where('status', Report::ACTIVE)->latest('id')->get(),
+            'lostReports' => $lostReports,
+            'selectedLostReportId' => $selectedLostReportId,
         ]);
     }
 
@@ -54,7 +58,14 @@ class ClaimController extends Controller
                     abort_unless($lost?->isVisible() && $lost->status === Report::ACTIVE
                         && $lost->kind === Report::LOST && $lost->user_id === $user->id, 409);
                 }
-                abort_if(Claim::whereBelongsTo($report, 'foundReport')->where('claimant_id', $user->id)->where('status', Claim::PENDING)->exists(), 409, 'Anda sudah mengajukan klaim untuk barang ini.');
+                abort_if(
+                    Claim::whereBelongsTo($report, 'foundReport')
+                        ->where('claimant_id', $user->id)
+                        ->whereIn('status', [Claim::PENDING, Claim::UNDER_REVIEW, Claim::APPROVED])
+                        ->exists(),
+                    409,
+                    'Anda sudah memiliki klaim yang masih berjalan untuk barang ini.'
+                );
 
                 $claim = new Claim($data + ['claimant_id' => $user->id]);
                 $claim->foundReport()->associate($report);
@@ -80,8 +91,12 @@ class ClaimController extends Controller
 
         $claim->load('foundReport.owner', 'claimant');
         $user = $request->user();
+        $isAdminReviewer = $user->isAdmin() && ! $claim->finderIs($user) && $claim->claimant_id !== $user->id;
         $peer = $claim->finderIs($user) ? $claim->claimant : $claim->foundReport->owner;
-        $messages = Message::between($user->id, $peer->id)->where('claim_id', $claim->id)
+        $messages = ($isAdminReviewer
+            ? Message::between($claim->claimant_id, $claim->foundReport->user_id)
+            : Message::between($user->id, $peer->id))
+            ->where('claim_id', $claim->id)
             ->with('sender')->latest('id')->paginate(20, pageName: 'pesan')->fragment('percakapan');
 
         if ($request->header('X-Chat-Timeline') === '1') {
@@ -89,9 +104,10 @@ class ClaimController extends Controller
         }
 
         return view('claims.show', [
-            'claim' => $claim->load('lostReport', 'handovers'),
+            'claim' => $claim->load('lostReport', 'handovers', 'disputer', 'reviewer'),
             'peer' => $peer,
             'messages' => $messages,
+            'isAdminReviewer' => $isAdminReviewer,
         ]);
     }
 
@@ -200,11 +216,21 @@ class ClaimController extends Controller
             $locked = Claim::with('foundReport.owner', 'claimant')->lockForUpdate()->findOrFail($claim->id);
             abort_unless($locked->status === Claim::UNDER_REVIEW, 409, 'Klaim ini tidak sedang dalam peninjauan.');
 
-            $reports = Report::whereKey(array_filter([$locked->found_report_id, $locked->lost_report_id]))
-                ->orderBy('id')->lockForUpdate()->get();
-            foreach ($reports as $report) {
-                if ($report->status === Report::PENDING) {
-                    $report->changeStatus(Report::ACTIVE, $user->id, 'Admin menyelesaikan sengketa klaim: '.$data['reason']);
+            $hasOtherApprovedClaim = Claim::where('found_report_id', $locked->found_report_id)
+                ->where('id', '!=', $locked->id)
+                ->where('status', Claim::APPROVED)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->exists();
+            $isHoldingReport = ! $hasOtherApprovedClaim && $locked->reason === null;
+
+            if ($isHoldingReport) {
+                $reports = Report::whereKey(array_filter([$locked->found_report_id, $locked->lost_report_id]))
+                    ->orderBy('id')->lockForUpdate()->get();
+                foreach ($reports as $report) {
+                    if ($report->status === Report::PENDING) {
+                        $report->changeStatus(Report::ACTIVE, $user->id, 'Admin menyelesaikan sengketa klaim: '.$data['reason']);
+                    }
                 }
             }
 

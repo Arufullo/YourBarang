@@ -88,16 +88,6 @@ class HandoverController extends Controller
             $schedule->save();
 
             if (! $schedule->isComplete()) {
-                $reports = Report::whereKey(array_filter([$claim->found_report_id, $claim->lost_report_id]))
-                    ->orderBy('id')->lockForUpdate()->get();
-                foreach ($reports as $report) {
-                    if (in_array($report->status, Report::OPEN, true) && ! $report->completion_requested_at) {
-                        $report->completion_requested_at = now();
-                        $report->completion_requested_by = $user->id;
-                        $report->completion_note = 'Konfirmasi serah terima dari satu pihak.';
-                        $report->save();
-                    }
-                }
                 $this->notifyParties($claim, 'Satu pihak sudah mengonfirmasi serah terima.');
 
                 return;
@@ -111,7 +101,12 @@ class HandoverController extends Controller
             }
 
             $competing = Claim::where('found_report_id', $claim->found_report_id)
-                ->where('status', Claim::PENDING)->with('claimant')->lockForUpdate()->get();
+                ->where('id', '!=', $claim->id)
+                ->whereIn('status', [Claim::PENDING, Claim::UNDER_REVIEW])
+                ->with('claimant')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
             foreach ($competing as $other) {
                 $other->status = Claim::REJECTED;
                 $other->reason = 'Barang sudah diserahkan.';

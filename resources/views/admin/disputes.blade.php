@@ -7,11 +7,7 @@
     <h1 class="mb-2">Antrean Sengketa Klaim</h1>
     <p class="text-muted mb-4">Tinjau bukti privat dan alasan sengketa, lalu kembalikan ke pemeriksaan atau tolak klaim.</p>
 
-    <div class="d-flex flex-wrap gap-2 mb-4">
-        <a class="btn btn-outline-secondary" href="{{ route('admin.completions.index') }}">Verifikasi Selesai</a>
-        <a class="btn btn-outline-secondary" href="{{ route('admin.reports.index') }}">Kelola Barang Ketemu</a>
-        <a class="btn btn-outline-secondary" href="{{ route('admin.moderation.index') }}">Moderasi Forum</a>
-    </div>
+    @include('admin.navigation')
 
     @forelse ($claims as $claim)
         <article class="panel mb-3">
@@ -30,7 +26,10 @@
             @if ($claim->dispute_reason)
                 <p class="mb-2"><strong>Alasan sengketa:</strong> {{ $claim->dispute_reason }}</p>
             @endif
-            <p class="small text-muted mb-3">Bukti klaim: {{ $claim->evidence }}</p>
+            <p class="small text-muted mb-2">Bukti klaim: {{ $claim->evidence }}</p>
+            @if ($claim->attachment)
+                <p class="small mb-3"><a href="{{ route('claims.attachment', $claim) }}">Lihat lampiran bukti privat</a></p>
+            @endif
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <a class="btn btn-outline-secondary" href="{{ route('claims.show', $claim) }}">Buka Detail Klaim</a>
             </div>

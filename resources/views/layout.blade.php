@@ -14,11 +14,7 @@
     <a class="skip-link" href="#main">Lewati ke konten</a>
     <header class="app-header">
         <nav class="container-fluid page-container header-inner" aria-label="Navigasi utama">
-            @auth
-                <a class="header-home" href="{{ route('reports.index') }}">Beranda</a>
-            @else
-                <a class="brand" href="{{ route('reports.index') }}">YourBarang</a>
-            @endauth
+            <a class="brand" href="{{ route('reports.index') }}">YourBarang</a>
             <div class="header-actions">
                 @auth
                     @php($notificationCount = $unreadNotificationsCount ?? auth()->user()->unreadNotifications()->count())
@@ -34,7 +30,13 @@
                             <h2 id="notification-panel-title" tabindex="-1">Notifikasi</h2>
                             <p class="notification-panel-status" data-notification-status role="status"></p>
                             <div class="notification-panel-content" data-notification-content></div>
-                            <a class="notification-panel-all" href="{{ route('dashboard').'#notifications' }}">Lihat semua notifikasi</a>
+                            <div class="notification-panel-footer">
+                                <a class="notification-panel-all" href="{{ route('dashboard').'#notifications' }}">Lihat semua notifikasi</a>
+                                <form class="notification-panel-read-all" method="post" action="{{ route('notifications.readAll') }}" data-notification-read-all @if (! $notificationCount) hidden @endif>
+                                    @csrf
+                                    <button class="notification-panel-link" type="submit">Tandai semua dibaca</button>
+                                </form>
+                            </div>
                         </section>
                     </details>
                     <span class="visually-hidden" role="status" data-notification-announcement></span>
@@ -86,9 +88,37 @@
         @endif
         @yield('content')
     </main>
-    <footer class="page-container app-footer">
-        <span>YourBarang</span>
-        <span>Forum barang hilang dan temuan kampus</span>
+    <footer class="site-footer">
+        <div class="page-container">
+            <div class="footer-grid">
+                <div class="footer-brand-col">
+                    <a class="footer-brand" href="{{ route('reports.index') }}">YourBarang</a>
+                    <p class="footer-desc">Forum barang hilang dan temuan warga kampus Telkom University.</p>
+                </div>
+                <nav class="footer-col" aria-label="Navigasi footer">
+                    <h2 class="footer-heading">Navigasi</h2>
+                    <ul class="footer-links">
+                        <li><a href="{{ route('reports.index') }}">Beranda</a></li>
+                        <li><a href="{{ route('reports.found') }}">Barang Ketemu</a></li>
+                        <li><a href="{{ route('reports.create') }}">Buat Laporan</a></li>
+                        @auth
+                            <li><a href="{{ route('dashboard') }}">Aktivitas Saya</a></li>
+                        @else
+                            <li><a href="{{ route('login') }}">Masuk</a></li>
+                        @endauth
+                    </ul>
+                </nav>
+                <div class="footer-col">
+                    <h2 class="footer-heading">Info Kampus</h2>
+                    <p class="footer-note">Telkom University, Dayeuhkolot, Bandung.</p>
+                    <p class="footer-note">Periksa bukti kepemilikan secara privat dan lakukan serah terima di area kampus.</p>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <span>&copy; 2026 YourBarang &middot; Kelompok 03 IT-48-02</span>
+                <span>Pemrograman Web</span>
+            </div>
+        </div>
     </footer>
     @auth
         <script src="{{ asset('assets/live-chat.js') }}" defer></script>

@@ -116,7 +116,12 @@
         <section class="panel mt-4" id="tautan">
             <h2>Laporan Terkait</h2>
             @forelse ($linkedReports as $linked)
-                <p class="mb-1"><a href="{{ route('reports.show', $linked) }}">{{ $linked->title }}</a> · {{ $linked->kind }}</p>
+                <p class="mb-1">
+                    <a href="{{ route('reports.show', $linked) }}">{{ $linked->title }}</a> · {{ $linked->kind }}
+                    @if ($ownsReport && $report->kind === App\Models\Report::LOST && $linked->kind === App\Models\Report::FOUND && $linked->status === App\Models\Report::ACTIVE && $linked->user_id !== auth()->id())
+                        · <a href="{{ route('claims.create', [$linked, 'laporan_hilang' => $report->id]) }}">Ajukan Klaim</a>
+                    @endif
+                </p>
             @empty
                 <p>Belum ada laporan terkait.</p>
             @endforelse
