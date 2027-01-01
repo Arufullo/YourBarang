@@ -1,11 +1,15 @@
-const passwordVisibility = document.getElementById('password-visibility');
+document.querySelectorAll('.toggle-password').forEach((button) => {
+    button.addEventListener('click', () => {
+        const input = document.getElementById(button.dataset.target);
+        if (!input) return;
 
-const passwordFields = passwordVisibility.getAttribute('aria-controls').split(' ')
-    .map(id => document.getElementById(id));
+        const isPassword = input.type === 'password';
+        input.type = isPassword ? 'text' : 'password';
 
-passwordVisibility.hidden = false;
-passwordVisibility.addEventListener('click', () => {
-    const show = passwordFields[0].type === 'password';
-    passwordFields.forEach(field => { field.type = show ? 'text' : 'password'; });
-    passwordVisibility.textContent = show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi';
+        const eyeIcon = button.querySelector('.icon-eye');
+        const eyeOffIcon = button.querySelector('.icon-eye-off');
+        eyeIcon.classList.toggle('d-none', isPassword);
+        eyeOffIcon.classList.toggle('d-none', !isPassword);
+        button.setAttribute('aria-label', isPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+    });
 });

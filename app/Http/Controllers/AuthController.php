@@ -7,6 +7,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -16,7 +17,18 @@ class AuthController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:60'],
             'email' => ['required', 'email', 'max:255'],
-            'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed'],
+            'password' => [
+                'required',
+                'string',
+                'max:72',
+                'confirmed',
+                Password::min(8)->letters()->numbers(),
+            ],
+        ], [
+            'password.min' => 'Kata sandi minimal 8 karakter.',
+            'password.letters' => 'Kata sandi harus mengandung minimal satu huruf.',
+            'password.numbers' => 'Kata sandi harus mengandung minimal satu angka.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
         $request->merge(['email' => mb_strtolower($data['email'])]);
         $data['email'] = $request->validate(['email' => ['unique:users']])['email'];

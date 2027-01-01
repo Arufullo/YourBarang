@@ -88,38 +88,40 @@
         @endif
         @yield('content')
     </main>
-    <footer class="site-footer">
-        <div class="page-container">
-            <div class="footer-grid">
-                <div class="footer-brand-col">
-                    <a class="footer-brand" href="{{ route('reports.index') }}">YourBarang</a>
-                    <p class="footer-desc">Forum barang hilang dan temuan warga kampus Telkom University.</p>
+    @unless (request()->routeIs('login', 'register'))
+        <footer class="site-footer">
+            <div class="page-container">
+                <div class="footer-grid">
+                    <div class="footer-brand-col">
+                        <a class="footer-brand" href="{{ route('reports.index') }}">YourBarang</a>
+                        <p class="footer-desc">Forum barang hilang dan temuan warga kampus Telkom University.</p>
+                    </div>
+                    <nav class="footer-col" aria-label="Navigasi footer">
+                        <h2 class="footer-heading">Navigasi</h2>
+                        <ul class="footer-links">
+                            <li><a href="{{ route('reports.index') }}">Beranda</a></li>
+                            <li><a href="{{ route('reports.found') }}">Barang Ketemu</a></li>
+                            <li><a href="{{ route('reports.create') }}">Buat Laporan</a></li>
+                            @auth
+                                <li><a href="{{ route('dashboard') }}">Aktivitas Saya</a></li>
+                            @else
+                                <li><a href="{{ route('login') }}">Masuk</a></li>
+                            @endauth
+                        </ul>
+                    </nav>
+                    <div class="footer-col">
+                        <h2 class="footer-heading">Info Kampus</h2>
+                        <p class="footer-note">Telkom University, Dayeuhkolot, Bandung.</p>
+                        <p class="footer-note">Periksa bukti kepemilikan secara privat dan lakukan serah terima di area kampus.</p>
+                    </div>
                 </div>
-                <nav class="footer-col" aria-label="Navigasi footer">
-                    <h2 class="footer-heading">Navigasi</h2>
-                    <ul class="footer-links">
-                        <li><a href="{{ route('reports.index') }}">Beranda</a></li>
-                        <li><a href="{{ route('reports.found') }}">Barang Ketemu</a></li>
-                        <li><a href="{{ route('reports.create') }}">Buat Laporan</a></li>
-                        @auth
-                            <li><a href="{{ route('dashboard') }}">Aktivitas Saya</a></li>
-                        @else
-                            <li><a href="{{ route('login') }}">Masuk</a></li>
-                        @endauth
-                    </ul>
-                </nav>
-                <div class="footer-col">
-                    <h2 class="footer-heading">Info Kampus</h2>
-                    <p class="footer-note">Telkom University, Dayeuhkolot, Bandung.</p>
-                    <p class="footer-note">Periksa bukti kepemilikan secara privat dan lakukan serah terima di area kampus.</p>
+                <div class="footer-bottom">
+                    <span>&copy; 2026 YourBarang &middot; Kelompok 03 IT-48-02</span>
+                    <span>Pemrograman Web</span>
                 </div>
             </div>
-            <div class="footer-bottom">
-                <span>&copy; 2026 YourBarang &middot; Kelompok 03 IT-48-02</span>
-                <span>Pemrograman Web</span>
-            </div>
-        </div>
-    </footer>
+        </footer>
+    @endunless
     @auth
         <script src="{{ asset('assets/live-chat.js') }}" defer></script>
         <script>
