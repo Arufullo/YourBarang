@@ -1,0 +1,98 @@
+name: YourBarang verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  feature-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: local-ci-root
+          MYSQL_DATABASE: yourbarang_testing
+          MYSQL_USER: yourbarang
+          MYSQL_PASSWORD: local-ci-password
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping --silent" --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USERNAME: yourbarang
+      DB_PASSWORD: local-ci-password
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.5'
+          extensions: dom, mbstring, pdo_mysql, fileinfo
+          ini-values: upload_max_filesize=5M, post_max_size=20M
+          tools: composer:v2
+          coverage: none
+      - name: Install locked dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+      - name: Configure the test application
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+      - name: Test routes, matching rules and existing flows
+        run: vendor/bin/phpunit --exclude-filter MatchingModelTest
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install verified model files
+        id: model_files
+        run: |
+          python -m pip install -r scripts/matching/requirements.txt
+          python scripts/matching/setup_models.py
+      - name: Exercise the installed models through the application
+        env:
+          YOURBARANG_TEST_REAL_MODELS: '1'
+        run: vendor/bin/phpunit --filter MatchingModelTest
+      - name: Check search and suggestions in Chromium and WebKit
+        env:
+          APP_URL: http://127.0.0.1:8017
+          DB_DATABASE: yourbarang_testing
+        run: |
+          python -m pip install playwright==1.57.0
+          python -m playwright install --with-deps chromium webkit
+          php artisan migrate --force
+          php tests/browser/prepare.php
+          php artisan serve --host=127.0.0.1 --port=8017 --no-reload > /tmp/yourbarang-browser.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --silent --show-error --fail --retry 15 --retry-connrefused --retry-delay 1 "$APP_URL/up"
+          python tests/browser/matching.py "$APP_URL" "$RUNNER_TEMP/yourbarang-ux" || { cat /tmp/yourbarang-browser.log; exit 1; }
+      - name: Save responsive screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: yourbarang-ux
+          path: ${{ runner.temp }}/yourbarang-ux
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Measure photo retrieval on COIL-20 views
+        if: ${{ !cancelled() && steps.model_files.outcome == 'success' }}
+        run: |
+          dataset="$RUNNER_TEMP/yourbarang-coil20"
+          mkdir -p "$dataset"
+          curl --fail --silent --show-error --location --retry 2 --max-time 90 \
+            'https://www.cs.columbia.edu/CAVE/databases/SLAM_coil-20_coil-100/coil-20/coil-20-proc.zip' \
+            --output "$dataset/coil-20.zip"
+          python tests/benchmarks/coil20.py "$dataset/coil-20.zip" "$dataset/inputs"
+          python scripts/matching/evaluate_photos.py "$dataset/inputs/manifest.json"
+          python scripts/matching/evaluate_photos.py "$dataset/inputs/additional.json"
+          python scripts/matching/evaluate_photos.py "$dataset/inputs/manifest.json" --compare-views
+          python scripts/matching/evaluate_photos.py "$dataset/inputs/additional.json" --compare-views
+          python scripts/matching/evaluate_photos.py "$dataset/inputs/holdout.json" --compare-views
